@@ -40,11 +40,11 @@ EXPLAIN = "What color is the secret gate?"
 
 
 @torch.no_grad()
-def char_chances(model, question, right, stoi):
+def char_chances(model, question, right, char_to_id):
     """The chance the model gives each character of the right answer (+ the blank line),
     each one predicted from the question and the right characters before it."""
-    start = encode(prompt(question), stoi)
-    ids = start + encode(right + END, stoi)
+    start = encode(prompt(question), char_to_id)
+    ids = start + encode(right + END, char_to_id)
     rows = []
     for t in range(len(start), len(ids)):
         probs = F.softmax(model(torch.tensor([ids[max(0, t - model.context_length) : t]]))[0, -1], dim=-1)
@@ -55,12 +55,12 @@ def char_chances(model, question, right, stoi):
 def main() -> None:
     run = load_run(parser("Step 7.4: pretrained vs fine-tuned vs RL on the same questions.").parse_args().config)
     run.need("qa_train", "qa_test", "rl")
-    models, stoi = {}, None
+    models, char_to_id = {}, None
     for name, path in {"pretrained": run.pretrained, "fine-tuned": run.finetuned, "RL": run.rl_model}.items():
         models[name], saved = load_checkpoint(path)
-        assert stoi is None or saved["stoi"] == stoi, f"{path.name} has a different vocabulary"
-        stoi = saved["stoi"]
-    itos = {i: ch for ch, i in stoi.items()}
+        assert char_to_id is None or saved["char_to_id"] == char_to_id, f"{path.name} has a different vocabulary"
+        char_to_id = saved["char_to_id"]
+    id_to_char = {i: ch for ch, i in char_to_id.items()}
     sets = {
         "trained (step 6)": read_pairs_file(run.qa_train),
         "RL practice (step 7)": read_pairs_file(run.rl),
@@ -75,7 +75,7 @@ def main() -> None:
     print("=" * 70)
     print("1. Right answers (best guess, exact match)")
     print("=" * 70)
-    answers = {m: {s: [answer(model, q, stoi, itos) for q, _ in pairs] for s, pairs in sets.items()}
+    answers = {m: {s: [answer(model, q, char_to_id, id_to_char) for q, _ in pairs] for s, pairs in sets.items()}
                for m, model in models.items()}
     print(f"{'question set':28}" + "".join(f"{m:>14}" for m in models))
     for s, pairs in sets.items():
@@ -105,7 +105,7 @@ def main() -> None:
         print(f"\nQ: {q}   [{where[q]}]")
         print(f"   {'right answer':12} {right[q]}")
         for m, model in models.items():
-            a = answer(model, q, stoi, itos)
+            a = answer(model, q, char_to_id, id_to_char)
             print(f"   {m:12} {a!r:60} {'✓' if a == right[q] else '✗'}")
 
     # ---------- 4. One question, character by character ----------
@@ -114,7 +114,7 @@ def main() -> None:
     print("=" * 70)
     r = right[explain]
     chars = [repr(c) for c in r] + ["'\\n'", "'\\n'"]
-    table = {m: char_chances(model, explain, r, stoi) for m, model in models.items()}
+    table = {m: char_chances(model, explain, r, char_to_id) for m, model in models.items()}
     print(f"{'char':6}" + "".join(f"{m:>20}" for m in models))
     for i, c in enumerate(chars):
         print(f"{c:6}" + "".join(f"{table[m][i][0]:>17.4f} {'✓' if table[m][i][1] else '✗'} " for m in models))

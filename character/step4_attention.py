@@ -131,9 +131,9 @@ def show(ch: str) -> str:
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_BOOK
     book = load_book(path)
-    stoi, itos = build_char_vocab(book)
-    vocab_size = len(stoi)
-    data = torch.tensor(encode(book, stoi), dtype=torch.long)
+    char_to_id, id_to_char = build_char_vocab(book)
+    vocab_size = len(char_to_id)
+    data = torch.tensor(encode(book, char_to_id), dtype=torch.long)
     train_data, val_data = split_data(data, TRAIN_SHARE)
 
     # ---------- 1. The model ----------
@@ -186,12 +186,12 @@ def main() -> None:
         if phrase not in book:
             continue
         with torch.no_grad():
-            scores = model(torch.tensor([encode(phrase, stoi)]))[0, -1]
+            scores = model(torch.tensor([encode(phrase, char_to_id)]))[0, -1]
         points = model.last_points[0, -1]
         chances = F.softmax(scores, dim=-1)
         looks = "  ".join(f"{show(ch)} {p:.0%}" for ch, p in zip(phrase, points.tolist()))
         top = torch.argsort(chances, descending=True)[:3].tolist()
-        guesses = ", ".join(f"{show(itos[i])} {chances[i].item():.0%}" for i in top)
+        guesses = ", ".join(f"{show(id_to_char[i])} {chances[i].item():.0%}" for i in top)
         print(f"{phrase!r}")
         print(f"  looks at: {looks}")
         print(f"  guesses : {guesses}")
@@ -202,7 +202,7 @@ def main() -> None:
     print(f"4. The model writes {WRITE_LENGTH} characters")
     print("=" * 70)
     gen = torch.Generator().manual_seed(WRITE_SEED)
-    print("".join(itos[i] for i in write(model, stoi.get("\n", 0), WRITE_LENGTH, gen)))
+    print("".join(id_to_char[i] for i in write(model, char_to_id.get("\n", 0), WRITE_LENGTH, gen)))
 
 
 if __name__ == "__main__":

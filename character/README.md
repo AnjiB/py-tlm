@@ -39,23 +39,23 @@ Why characters? See the comparison in [Tokenization](Tokenization.md): with only
 2. **Sort them**: `sorted(...)`. Sorting by the computer's character code puts the new line and space first, then punctuation and digits, then `A`–`Z`, then `a`–`z`, then special characters like `“` and `—`.
 3. **Number them** in that order, starting from 0. That number is the character's **ID**.
 4. Keep **two dictionaries**, one for each direction:
-   - `stoi` ("string to integer"): character → ID, for **encoding**
-   - `itos` ("integer to string"): ID → character, for **decoding**
+   - `char_to_id`: character → ID, for **encoding**
+   - `id_to_char`: ID → character, for **decoding**
 
 ```python
 chars = sorted(set(text))
-stoi = {ch: i for i, ch in enumerate(chars)}   # 'A' → 14
-itos = {i: ch for ch, i in stoi.items()}       # 14 → 'A'
+char_to_id = {ch: i for i, ch in enumerate(chars)}   # 'A' → 14
+id_to_char = {i: ch for ch, i in char_to_id.items()}       # 14 → 'A'
 ```
 
 5. **encode**: replace each character with its ID. **decode**: replace each ID with its character, and glue them together.
 
 ```python
-def encode(text, stoi):
-    return [stoi[ch] for ch in text]
+def encode(text, char_to_id):
+    return [char_to_id[ch] for ch in text]
 
-def decode(ids, itos):
-    return "".join(itos[i] for i in ids)
+def decode(ids, id_to_char):
+    return "".join(id_to_char[i] for i in ids)
 ```
 
 **Why sorted, and not "first seen" like step 1 of [Tokenization](Tokenization.md)?** With first-seen order, the IDs depend on how the book starts: add one line at the top and every ID can change. With sorted order, the IDs depend only on *which* characters exist. That matters because a trained model only works with **exactly** the IDs it was trained with.
@@ -132,7 +132,7 @@ The model only understands numbers. After this step, any text made of these 75 c
 **1. The whole book as one tensor of IDs.** Encode all 144,599 characters into one long PyTorch tensor. `dtype=torch.long` means whole numbers, which is what `nn.Embedding` needs for IDs.
 
 ```python
-data = torch.tensor(encode(book, stoi), dtype=torch.long)
+data = torch.tensor(encode(book, char_to_id), dtype=torch.long)
 ```
 
 **2. Split it: 90% train, 10% validation.** The model learns only from the **train** part. The **validation** part is kept hidden and used to check: does the model do well on text it has never seen? If the loss is low on train text but high on validation text, the model is memorising, not learning (**overfitting**).
@@ -258,7 +258,7 @@ The model is one table:
 - **columns** = the **next** character, again one per character;
 - each **cell** = how likely that pair is.
 
-The size isn't chosen by us: it comes from the **vocabulary size** of step 1. Alice has 75 different characters, so the table is **75 × 75 = 5,625 cells**. A different book gives a different size, and the code reads it with `len(stoi)`.
+The size isn't chosen by us: it comes from the **vocabulary size** of step 1. Alice has 75 different characters, so the table is **75 × 75 = 5,625 cells**. A different book gives a different size, and the code reads it with `len(char_to_id)`.
 
 **Vocabulary size, not token count.** The table size depends on how many **different** tokens exist (75), not on how many tokens the book has in total (144,599). The total decides how much **practice data** there is: 144,599 characters give 144,598 pairs to learn from.
 
@@ -871,7 +871,7 @@ GPT:     character → embedding (8 numbers) + position stamp
 
 > Every number of this step, shrunk to a 10 × 10 table you can check by hand: [Bigram-10x10.md](Bigram-10x10.md).
 
-Script: [`step3_bigram.py`](step3_bigram.py). All outputs below are from `uv run character/step3_bigram.py data/alice.txt` (about 10 seconds on a Mac CPU).
+Script: [`step3_bigram.py`](step3_bigram.py). All outputs below are from `uv run character/step3_bigram.py data/alice.txt` (about 10 seconds on a laptop CPU).
 
 | Step | What happens | Result |
 |---|---|---|
@@ -1277,7 +1277,7 @@ Nobody set these: training nudged common characters to a positive head start and
 
 ### 4.6 The real run on Alice
 
-Script: [`step4_attention.py`](step4_attention.py). Run it with `uv run character/step4_attention.py data/alice.txt` (about 15 seconds on a Mac CPU). The training loop, batch size (32 chunks = 256 questions), learning rate (0.01) and 10,000 rounds are the same as step 3.
+Script: [`step4_attention.py`](step4_attention.py). Run it with `uv run character/step4_attention.py data/alice.txt` (about 15 seconds on a laptop CPU). The training loop, batch size (32 chunks = 256 questions), learning rate (0.01) and 10,000 rounds are the same as step 3.
 
 **1. The model's parts** (every number in it starts random and is nudged by training):
 
@@ -1953,13 +1953,13 @@ riguly: them—is againinutaged: the day afte
 
 **And it can't answer questions.** It only continues text. Ask it "Who is Alice?" and it carries on writing whatever looks like Alice in Wonderland. Answering is a separate skill, taught later by **fine-tuning** on question/answer examples (your end goal).
 
-**Why save it (the checkpoint).** Training took 11 minutes. `torch.save` writes every learned number (`model.state_dict()`, i.e. all 57,419 numbers by name) and the vocabulary (`stoi`) to `checkpoints/alice/pretrained.pt` (265 KB). Later steps, like fine-tuning and chat, can load it and start from the trained model instead of from random numbers. Loading it back:
+**Why save it (the checkpoint).** Training took 11 minutes. `torch.save` writes every learned number (`model.state_dict()`, i.e. all 57,419 numbers by name) and the vocabulary (`char_to_id`) to `checkpoints/alice/pretrained.pt` (265 KB). Later steps, like fine-tuning and chat, can load it and start from the trained model instead of from random numbers. Loading it back:
 
 ```python
 from common.model import load_checkpoint      # does the 4 lines below for you
 
 checkpoint = torch.load("checkpoints/alice/pretrained.pt")
-model = TinyGPT(len(checkpoint["stoi"]), checkpoint["context"])
+model = TinyGPT(len(checkpoint["char_to_id"]), checkpoint["context"])
 model.load_state_dict(checkpoint["model"])
 model.eval()
 ```
@@ -2359,10 +2359,10 @@ There is no search and no lookup anywhere: the answer comes only from the 58,134
 
 #### What if a question has a character that's not in the vocabulary?
 
-**In our code: it stops with an error, and nothing is added.** `encode` looks up every character in `stoi`. For a character that isn't there, there's no ID:
+**In our code: it stops with an error, and nothing is added.** `encode` looks up every character in `char_to_id`. For a character that isn't there, there's no ID:
 
 ```
-encode("Who is Luna? 🥕", stoi)   →   KeyError: '🥕'
+encode("Who is Luna? 🥕", char_to_id)   →   KeyError: '🥕'
 ```
 
 That's why the Q&A and RL files were checked against the vocabulary (6.2, 7.2), and why `chat()` refuses such characters politely (6.4).
@@ -3343,4 +3343,4 @@ To train on **your own** text and questions, see "Use your own files" in the [ma
 
 - Change `CONTEXT_LENGTH` to 16 and look at part 5: twice as many quiz questions per chunk.
 - Change `SEED`: different random chunks in part 6.
-- Encode a character that isn't in the book, like `encode("é", stoi)`: you get a `KeyError: 'é'`. A character-level vocabulary can only handle characters it has seen.
+- Encode a character that isn't in the book, like `encode("é", char_to_id)`: you get a `KeyError: 'é'`. A character-level vocabulary can only handle characters it has seen.

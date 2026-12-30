@@ -80,19 +80,19 @@ def load_text(run: Run):
 
     The vocabulary also takes every character of the run's Q&A files, so a question in
     step 6 or 7 never meets a character the model has no ID for.
-    Returns stoi, itos, train_data, val_data. Validation = the last 10% of the first book.
+    Returns char_to_id, id_to_char, train_data, val_data. Validation = the last 10% of the first book.
     """
     books = [load_book(p) for p in run.books]
     extra = [p.read_text(encoding="utf-8") for p in run.qa_files()]
-    stoi, itos = build_char_vocab("\n\n".join(books + extra))
-    train_data, val_data = split_books(books, lambda text: encode(text, stoi))
-    return stoi, itos, train_data, val_data
+    char_to_id, id_to_char = build_char_vocab("\n\n".join(books + extra))
+    train_data, val_data = split_books(books, lambda text: encode(text, char_to_id))
+    return char_to_id, id_to_char, train_data, val_data
 
 
 def main() -> None:
     run = load_run(parser("Step 5: pretrain the tiny GPT on the run's books.").parse_args().config)
-    stoi, itos, train_data, val_data = load_text(run)
-    vocab_size = len(stoi)
+    char_to_id, id_to_char, train_data, val_data = load_text(run)
+    vocab_size = len(char_to_id)
     first = run.books[0].name
 
     # ---------- 0. The text ----------
@@ -158,12 +158,12 @@ def main() -> None:
     print("3. Guesses: what comes next?")
     print("=" * 70)
     model.eval()
-    for phrase in [p for p in LOOK_INSIDE if all(c in stoi for c in p)]:
+    for phrase in [p for p in LOOK_INSIDE if all(c in char_to_id for c in p)]:
         with torch.no_grad():
-            scores = model(torch.tensor([encode(phrase, stoi)]))[0, -1]
+            scores = model(torch.tensor([encode(phrase, char_to_id)]))[0, -1]
         chances = F.softmax(scores, dim=-1)
         top = torch.argsort(chances, descending=True)[:3].tolist()
-        guesses = ", ".join(f"{show(itos[i])} {chances[i].item():.0%}" for i in top)
+        guesses = ", ".join(f"{show(id_to_char[i])} {chances[i].item():.0%}" for i in top)
         print(f"  {phrase!r:<18} → {guesses}")
     print()
 
@@ -174,12 +174,12 @@ def main() -> None:
     book_text = "".join(load_book(p) for p in run.books)
     for start in [s for s in WRITE_STARTS if s in book_text] or [load_book(run.books[0])[:8]]:
         gen = torch.Generator().manual_seed(WRITE_SEED)
-        ids = write(model, encode(start, stoi), WRITE_LENGTH, gen)
-        print("".join(itos[i] for i in ids))
+        ids = write(model, encode(start, char_to_id), WRITE_LENGTH, gen)
+        print("".join(id_to_char[i] for i in ids))
         print()
 
     # ---------- 5. Saving ----------
-    save_checkpoint(run.pretrained, model, stoi=stoi)
+    save_checkpoint(run.pretrained, model, char_to_id=char_to_id)
     print("=" * 70)
     print(f"5. Saved the trained model to {run.pretrained.relative_to(run.folder.parents[1])}")
     print("=" * 70)

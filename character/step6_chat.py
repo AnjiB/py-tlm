@@ -24,12 +24,12 @@ from common.qa import find_names, prompt, tidy
 from step6_finetune import answer
 
 
-def chat(model, stoi, itos, names, question: str) -> str:
+def chat(model, char_to_id, id_to_char, names, question: str) -> str:
     question = tidy(question, names)
-    unknown = sorted({ch for ch in question if ch not in stoi})
+    unknown = sorted({ch for ch in question if ch not in char_to_id})
     if unknown:
         return f"(I can't read these characters: {' '.join(unknown)}. Please type it another way.)"
-    reply = answer(model, question, stoi, itos)
+    reply = answer(model, question, char_to_id, id_to_char)
     longest = model.context_length - len(prompt(""))       # the wrapper takes 19 characters
     if len(question) > longest:
         reply += f"   (note: only the last {longest} characters of a question fit in what I can see)"
@@ -43,11 +43,11 @@ def main() -> None:
     args = p.parse_args()
     run = load_run(args.config)
     model, saved = load_checkpoint(run.rl_model if args.rl else run.finetuned)
-    stoi = saved["stoi"]
-    itos = {i: ch for ch, i in stoi.items()}
+    char_to_id = saved["char_to_id"]
+    id_to_char = {i: ch for ch, i in char_to_id.items()}
     names = find_names([f for f in (run.qa_train, run.rl) if f])     # the names it was trained on
     if args.question:
-        print(chat(model, stoi, itos, names, " ".join(args.question)))
+        print(chat(model, char_to_id, id_to_char, names, " ".join(args.question)))
         return
     print(f"[{run.name}, {'RL' if args.rl else 'fine-tuned'} model] Ask me a question. "
           "Type exit (or an empty line, Ctrl-D, Ctrl-C) to stop.\n")
@@ -59,7 +59,7 @@ def main() -> None:
             break
         if question.strip().lower() in {"", "exit", "quit", "bye"}:
             break
-        print("Model:", chat(model, stoi, itos, names, question), "\n")
+        print("Model:", chat(model, char_to_id, id_to_char, names, question), "\n")
 
 
 if __name__ == "__main__":

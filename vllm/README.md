@@ -4,7 +4,7 @@
 
 **Goal:** run our own model in **vLLM**, the server many companies use for real LLMs, and talk to it through the **standard OpenAI API** (`POST /v1/chat/completions`), so any OpenAI app or library can use it.
 
-**Result (real run):** vLLM 0.36.0 on the Mac (CPU, in Docker) serves the RL model. On all 343 Luna questions it writes **exactly the same answers** as our own `answer()` (343/343).
+**Result (real run):** vLLM 0.36.0 (CPU only, in Docker) serves the RL model. On all 343 Luna questions it writes **exactly the same answers** as our own `answer()` (343/343).
 
 | Step | What | File |
 |---|---|---|
@@ -26,14 +26,12 @@ vLLM is built for big Hugging Face models on GPUs. Ours is tiny, home-made, char
 
 | # | Wall | Real? | Way around |
 |---|---|---|---|
-| 1 | No Mac version: PyPI has only Linux files (`manylinux … aarch64 / x86_64`) | yes | the official **`vllm/vllm-openai-cpu:v0.36.0-arm64`** Docker image (Linux on your M4 Max, CPU only) |
+| 1 | No macOS or Windows version: PyPI has only Linux files (`manylinux … aarch64 / x86_64`) | yes | the official **`vllm/vllm-openai-cpu:v0.36.0`** Docker image (Linux, CPU only), which runs anywhere Docker does |
 | 2 | vLLM only runs model types it has code for (GPT-2, Llama, …), not our `TinyGPT` | yes | write our numbers in **GPT-2's shape** (8.2). vLLM's GPT-2 allows an untied output layer and `relu`. |
 | 3 | Our 86 judges have a **bias**; vLLM's GPT-2 output layer has none | yes | a constant **1** after the last LayerNorm; the bias becomes its weight (8.2, trick 3) |
 | 4 | Head size 8: vLLM's CPU attention supports only `[32, 64, 80, 96, 112, 128, …]` | yes | pad every head to 32 with zeros (8.2, tricks 1 and 2) |
 | 5 | No "end" token: our answers end with a blank line, `\n\n`, 2 characters | yes | the request sends `"stop": ["\n\n"]` (vLLM has no server-side default stop) |
 | 6 | **64-character memory**: vLLM can't slide the window like our `answer()` does | yes, the big one | train a 128-character version (8.6) |
-| + | Docker's disk was full (1.6 GB free of 58.4 GB) | met on the way | `docker builder prune` freed 19.66 GB of old build cache |
-| + | Docker's shared memory is 64 MB; vLLM needs 160 MB | met on the way | `--shm-size 1g` |
 
 ---
 
@@ -119,7 +117,7 @@ Differences of 0.00005 are rounding from adding numbers in a different order, no
 
 ## 8.3 The tokenizer and the chat template
 
-**Tokenizer** (`tokenizer.json`): one character = one token, with **exactly our IDs** (`A` = 24, …, the same `stoi`):
+**Tokenizer** (`tokenizer.json`): one character = one token, with **exactly our IDs** (`A` = 24, …, the same `char_to_id`):
 
 | Part | Setting | Does |
 |---|---|---|
@@ -199,7 +197,7 @@ Measured on the real server (128-character RL model, vLLM 0.36.0 on CPU, in Dock
 | GPU | none: vLLM's CPU build | not needed |
 | Speed | about **0.1 s** per answer | |
 
-Tested on: Apple Silicon Mac (M4 Max, arm64), Docker Desktop with 14 CPUs and 7.75 GiB for its VM. The x86_64 image exists with the same tag, but it was **not** tested here. On a Mac or Windows, Docker runs inside a VM: give it at least 4 GB in Docker Desktop's settings (Resources → Memory).
+These numbers come from the arm64 image. The x86_64 image has the same tag but was **not** tested. On macOS and Windows, Docker runs inside a virtual machine: give it at least 4 GB of memory in Docker Desktop's settings (Resources → Memory).
 
 To use less memory, lower the KV cache: `VLLM_CPU_KVCACHE_SPACE=1` is already small, and our 128 characters × 8 answers need far less than 1 GB.
 

@@ -37,24 +37,24 @@ def build_char_vocab(text: str) -> tuple[dict[str, int], dict[int, str]]:
     the text changes a little, and a saved model needs exactly the same IDs.
 
     Returns two dictionaries:
-      - stoi ("string to integer"): character -> ID, used to encode
-      - itos ("integer to string"): ID -> character, used to decode
+      - char_to_id ("string to integer"): character -> ID, used to encode
+      - id_to_char ("integer to string"): ID -> character, used to decode
     """
     chars = sorted(set(text))
-    stoi = {ch: i for i, ch in enumerate(chars)}
-    itos = {i: ch for ch, i in stoi.items()}
-    return stoi, itos
+    char_to_id = {ch: i for i, ch in enumerate(chars)}
+    id_to_char = {i: ch for ch, i in char_to_id.items()}
+    return char_to_id, id_to_char
 
 
 # ---------- 2. encode / decode ----------
-def encode(text: str, stoi: dict[str, int]) -> list[int]:
+def encode(text: str, char_to_id: dict[str, int]) -> list[int]:
     """Text -> list of IDs, one per character."""
-    return [stoi[ch] for ch in text]
+    return [char_to_id[ch] for ch in text]
 
 
-def decode(ids: list[int], itos: dict[int, str]) -> str:
+def decode(ids: list[int], id_to_char: dict[int, str]) -> str:
     """List of IDs -> text."""
-    return "".join(itos[i] for i in ids)
+    return "".join(id_to_char[i] for i in ids)
 
 
 # ---------- 4. Train / validation split, and 6. Batches ----------
@@ -67,35 +67,35 @@ def main() -> None:
     book = load_book(path)
 
     # 1. Vocabulary
-    stoi, itos = build_char_vocab(book)
+    char_to_id, id_to_char = build_char_vocab(book)
     print("=" * 70)
     print("1. Vocabulary")
     print("=" * 70)
-    print(f"Unique characters: {len(stoi)}")
-    print(f"All of them, in ID order: {''.join(itos[i] for i in range(len(itos)))!r}")
-    print(f"First 10 (character→ID): {', '.join(f'{ch!r}→{i}' for ch, i in list(stoi.items())[:10])}")
+    print(f"Unique characters: {len(char_to_id)}")
+    print(f"All of them, in ID order: {''.join(id_to_char[i] for i in range(len(id_to_char)))!r}")
+    print(f"First 10 (character→ID): {', '.join(f'{ch!r}→{i}' for ch, i in list(char_to_id.items())[:10])}")
     print()
 
     # 2. encode / decode
     sample = "Alice was beginning"
-    ids = encode(sample, stoi)
+    ids = encode(sample, char_to_id)
     print("=" * 70)
     print("2. encode / decode")
     print("=" * 70)
     print(f"Text    : {sample!r}")
     print(f"Encoded : {ids}")
-    print(f"Decoded : {decode(ids, itos)!r}")
-    print(f"Round trip OK: {decode(encode(book, stoi), itos) == book}")
+    print(f"Decoded : {decode(ids, id_to_char)!r}")
+    print(f"Round trip OK: {decode(encode(book, char_to_id), id_to_char) == book}")
     print()
 
     # # 3. The whole book as a tensor
-    data = torch.tensor(encode(book, stoi), dtype=torch.long)
+    data = torch.tensor(encode(book, char_to_id), dtype=torch.long)
     print("=" * 70)
     print("3. The book as one tensor of IDs")
     print("=" * 70)
     print(f"Shape: {tuple(data.shape)}   dtype: {data.dtype}")
     print(f"First 20 IDs: {data[:20].tolist()}")
-    print(f"As text     : {decode(data[:20].tolist(), itos)!r}")
+    print(f"As text     : {decode(data[:20].tolist(), id_to_char)!r}")
     print()
 
     # 4. Train / validation split
@@ -105,7 +105,7 @@ def main() -> None:
     print("=" * 70)
     print(f"Train     : {len(train_data):,} characters ({TRAIN_SHARE:.0%})")
     print(f"Validation: {len(val_data):,} characters ({1 - TRAIN_SHARE:.0%})")
-    print(f"Validation starts with: {decode(val_data[:40].tolist(), itos)!r}")
+    print(f"Validation starts with: {decode(val_data[:40].tolist(), id_to_char)!r}")
     print()
 
     # 5. One context window = CONTEXT_LENGTH quiz questions
@@ -114,11 +114,11 @@ def main() -> None:
     print("=" * 70)
     print(f"5. One chunk of {CONTEXT_LENGTH} characters = {CONTEXT_LENGTH} quiz questions")
     print("=" * 70)
-    print(f"x (input) : {decode(x.tolist(), itos)!r}  {x.tolist()}")
-    print(f"y (answer): {decode(y.tolist(), itos)!r}  {y.tolist()}")
+    print(f"x (input) : {decode(x.tolist(), id_to_char)!r}  {x.tolist()}")
+    print(f"y (answer): {decode(y.tolist(), id_to_char)!r}  {y.tolist()}")
     for t in range(CONTEXT_LENGTH):
-        context = decode(x[: t + 1].tolist(), itos)
-        answer = itos[int(y[t])]
+        context = decode(x[: t + 1].tolist(), id_to_char)
+        answer = id_to_char[int(y[t])]
         print(f"  after {context!r:<12} the next character is {answer!r}")
     print()
 
@@ -130,7 +130,7 @@ def main() -> None:
     print("=" * 70)
     print(f"x shape: {tuple(xb.shape)}   y shape: {tuple(yb.shape)}")
     for b in range(BATCH_SIZE):
-        print(f"  x[{b}] {decode(xb[b].tolist(), itos)!r:<12} → y[{b}] {decode(yb[b].tolist(), itos)!r}")
+        print(f"  x[{b}] {decode(xb[b].tolist(), id_to_char)!r:<12} → y[{b}] {decode(yb[b].tolist(), id_to_char)!r}")
     print(f"One batch = {BATCH_SIZE} × {CONTEXT_LENGTH} = {xb.numel()} quiz questions")
 
 

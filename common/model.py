@@ -112,7 +112,7 @@ def dropout_off(model: nn.Module) -> None:
 
 
 def save_checkpoint(path: Path, model: TinyGPT, **extra) -> None:
-    """The weights + whatever the tokenizer needs to be rebuilt (e.g. stoi)."""
+    """The weights + whatever the tokenizer needs to be rebuilt (e.g. char_to_id)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"model": model.state_dict(), "context": model.context_length, **extra}, path)
 

@@ -90,41 +90,41 @@ def book_loss(model: TinyGPT, data: torch.Tensor) -> float:
 
 
 @torch.no_grad()
-def answer(model: TinyGPT, question: str, stoi: dict[str, int], itos: dict[int, str], limit: int = 80) -> str:
+def answer(model: TinyGPT, question: str, char_to_id: dict[str, int], id_to_char: dict[int, str], limit: int = 80) -> str:
     """Write an answer: always pick the MOST likely next character (no marbles),
     and stop at the blank line."""
     model.eval()
-    ids = encode(prompt(question), stoi)
+    ids = encode(prompt(question), char_to_id)
     out = ""
     for _ in range(limit):
         scores = model(torch.tensor([ids[-model.context_length:]]))[0, -1]
         next_id = scores.argmax().item()
         ids.append(next_id)
-        out += itos[next_id]
+        out += id_to_char[next_id]
         if out.endswith(END):
             break
     return out.strip()
 
 
-def count_right(model, pairs, stoi, itos) -> int:
-    return sum(answer(model, q, stoi, itos) == a for q, a in pairs)
+def count_right(model, pairs, char_to_id, id_to_char) -> int:
+    return sum(answer(model, q, char_to_id, id_to_char) == a for q, a in pairs)
 
 
 def main() -> None:
     run = load_run(parser("Step 6: fine-tune the pretrained model on the run's questions.").parse_args().config)
     run.need("qa_train", "qa_test")
     model, saved = load_checkpoint(run.pretrained)
-    stoi = saved["stoi"]
-    itos = {i: ch for ch, i in stoi.items()}
+    char_to_id = saved["char_to_id"]
+    id_to_char = {i: ch for ch, i in char_to_id.items()}
     dropout_off(model)                      # fine-tuning recalls exact answers
 
     qa_train_text = run.qa_train.read_text(encoding="utf-8")
     qa_test_text = run.qa_test.read_text(encoding="utf-8")
-    qa_train, qa_test = (torch.tensor(encode(t, stoi)) for t in (qa_train_text, qa_test_text))
+    qa_train, qa_test = (torch.tensor(encode(t, char_to_id)) for t in (qa_train_text, qa_test_text))
     train_mask, test_mask = answer_mask(qa_train_text), answer_mask(qa_test_text)
     train_pairs, test_pairs = read_pairs(qa_train_text), read_pairs(qa_test_text)
-    book_stoi, _, book_train, book_val = load_text(run)               # the same text as step 5
-    assert book_stoi == stoi, "the run's files changed since step 5: run step 5 again"
+    book_char_to_id, _, book_train, book_val = load_text(run)               # the same text as step 5
+    assert book_char_to_id == char_to_id, "the run's files changed since step 5: run step 5 again"
     rounds = run.finetune_rounds
     count_right_at = {0, rounds // 3, 2 * rounds // 3, rounds}       # slow, so only sometimes
 
@@ -135,7 +135,7 @@ def main() -> None:
     print(f"  {len(train_pairs)} training examples, {len(test_pairs)} held back")
     print(f"  answer characters: {int(train_mask.sum()):,} of {len(qa_train_text):,} (only these count in the loss)")
     for q in SHOW_EXTRA:
-        print(f"  {q!r:<22} → {answer(model, q, stoi, itos)[:60]!r}")
+        print(f"  {q!r:<22} → {answer(model, q, char_to_id, id_to_char)[:60]!r}")
     print()
 
     # ---------- 2. Fine-tuning ----------
@@ -151,8 +151,8 @@ def main() -> None:
         if step % REPORT_EVERY == 0:
             right = right_test = ""
             if step in count_right_at:
-                right = f"{count_right(model, train_pairs, stoi, itos)}/{len(train_pairs)}"
-                right_test = f"{count_right(model, test_pairs, stoi, itos)}/{len(test_pairs)}"
+                right = f"{count_right(model, train_pairs, char_to_id, id_to_char)}/{len(train_pairs)}"
+                right_test = f"{count_right(model, test_pairs, char_to_id, id_to_char)}/{len(test_pairs)}"
             print(
                 f"{step:>6,}  {answer_loss(model, qa_train, train_mask):>11.3f}  "
                 f"{answer_loss(model, qa_test, test_mask):>9.3f}  {book_loss(model, book_val):>9.3f}  "
@@ -175,16 +175,16 @@ def main() -> None:
     print("3. After: the held-back questions (never trained on)")
     print("=" * 70)
     for q, want in test_pairs:
-        got = answer(model, q, stoi, itos)
+        got = answer(model, q, char_to_id, id_to_char)
         mark = "✓" if got == want else "✗"
         print(f"  {mark} {q:<42} → {got}" + ("" if got == want else f"   (want: {want})"))
     print()
     for q in SHOW_EXTRA:
-        print(f"  {q!r:<22} → {answer(model, q, stoi, itos)!r}")
+        print(f"  {q!r:<22} → {answer(model, q, char_to_id, id_to_char)!r}")
     print()
 
     # ---------- 4. Saving ----------
-    save_checkpoint(run.finetuned, model, stoi=stoi)
+    save_checkpoint(run.finetuned, model, char_to_id=char_to_id)
     print("=" * 70)
     print(f"4. Saved the fine-tuned model to {run.finetuned.relative_to(run.folder.parents[1])}")
     print("=" * 70)

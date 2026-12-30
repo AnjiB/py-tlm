@@ -45,9 +45,9 @@ REPORT_EVERY = 50
 SHOW = "What color is the secret gate?"   # part 1 shows its tries (or the first RL question)
 
 
-def write_tries(model, question, stoi, itos, gen):
+def write_tries(model, question, char_to_id, id_to_char, gen):
     """The model writes TRIES answers to one question, pulling marbles. No gradients: fast."""
-    start = encode(prompt(question), stoi)
+    start = encode(prompt(question), char_to_id)
     rows = torch.tensor([start] * TRIES)          # same prompt, so same length: one batch
     texts, done = [""] * TRIES, [False] * TRIES
     with torch.no_grad():
@@ -57,7 +57,7 @@ def write_tries(model, question, stoi, itos, gen):
             rows = torch.cat([rows, next_ids], dim=1)
             for i in range(TRIES):
                 if not done[i]:
-                    texts[i] += itos[next_ids[i, 0].item()]
+                    texts[i] += id_to_char[next_ids[i, 0].item()]
                     done[i] = texts[i].endswith(END)
             if all(done):
                 break
@@ -69,7 +69,7 @@ def score(text: str, right: str) -> float:
     return 1.0 if text == right + END else 0.0
 
 
-def average_log_chances(model, tries, stoi):
+def average_log_chances(model, tries, char_to_id):
     """For each (prompt, text) try: the average log(chance) of its characters, WITH gradients.
 
     Each character is predicted from (at most) the 64 characters before it, exactly as
@@ -77,7 +77,7 @@ def average_log_chances(model, tries, stoi):
     """
     windows = {}                                     # window length → [(window, next char, try number)]
     for k, (start, text) in enumerate(tries):
-        ids = start + [stoi[c] for c in text]
+        ids = start + [char_to_id[c] for c in text]
         for t in range(len(start), len(ids)):
             w = ids[max(0, t - model.context_length) : t]
             windows.setdefault(len(w), []).append((w, ids[t], k))
@@ -91,24 +91,24 @@ def average_log_chances(model, tries, stoi):
     return torch.stack([torch.stack(lcs).mean() for lcs in per_try])
 
 
-def count_right(model, pairs, stoi, itos) -> int:
-    return sum(answer(model, q, stoi, itos) == a for q, a in pairs)
+def count_right(model, pairs, char_to_id, id_to_char) -> int:
+    return sum(answer(model, q, char_to_id, id_to_char) == a for q, a in pairs)
 
 
 def main() -> None:
     run = load_run(parser("Step 7: RL on the run's RL questions, scored 1 or 0.").parse_args().config)
     run.need("qa_train", "qa_test", "rl")
     model, saved = load_checkpoint(run.finetuned)
-    stoi = saved["stoi"]
-    itos = {i: ch for ch, i in stoi.items()}
+    char_to_id = saved["char_to_id"]
+    id_to_char = {i: ch for ch, i in char_to_id.items()}
     dropout_off(model)                      # as in fine-tuning
     model.eval()
 
     rl_pairs = read_pairs_file(run.rl)
     test_pairs = read_pairs_file(run.qa_test)
     train_pairs = read_pairs_file(run.qa_train)
-    book_stoi, _, book_train, book_val = load_text(run)
-    assert book_stoi == stoi, "the run's files changed since step 5: run steps 5 and 6 again"
+    book_char_to_id, _, book_train, book_val = load_text(run)
+    assert book_char_to_id == char_to_id, "the run's files changed since step 5: run steps 5 and 6 again"
     right_answer = dict(rl_pairs)
     show = SHOW if SHOW in right_answer else rl_pairs[0][0]
     gen = torch.Generator().manual_seed(SEED)
@@ -119,7 +119,7 @@ def main() -> None:
     print("=" * 70)
     print(f"1. Before RL: {TRIES} tries for one question")
     print("=" * 70)
-    _, texts = write_tries(model, show, stoi, itos, gen)
+    _, texts = write_tries(model, show, char_to_id, id_to_char, gen)
     scores = [score(t, right_answer[show]) for t in texts]
     avg = sum(scores) / TRIES
     print(f"  {show!r}   right answer: {right_answer[show]!r}")
@@ -132,7 +132,7 @@ def main() -> None:
     print("=" * 70)
     print(f"2. RL: {rounds} rounds × {QUESTIONS} questions × {TRIES} tries (+ {BOOK_CHUNKS} book chunks)")
     print("=" * 70)
-    before = {q: answer(model, q, stoi, itos) for q, _ in rl_pairs}
+    before = {q: answer(model, q, char_to_id, id_to_char) for q, _ in rl_pairs}
     optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE)
     start_time = time.time()
     round_scores = []
@@ -142,9 +142,9 @@ def main() -> None:
             model.eval()
             recent = f"{sum(round_scores) / len(round_scores):.2f}" if round_scores else ""
             print(
-                f"{rnd:>6}  {count_right(model, rl_pairs, stoi, itos):>3}/{len(rl_pairs)}  "
-                f"{count_right(model, test_pairs, stoi, itos):>6}/{len(test_pairs)}  "
-                f"{count_right(model, train_pairs, stoi, itos):>3}/{len(train_pairs)}  "
+                f"{rnd:>6}  {count_right(model, rl_pairs, char_to_id, id_to_char):>3}/{len(rl_pairs)}  "
+                f"{count_right(model, test_pairs, char_to_id, id_to_char):>6}/{len(test_pairs)}  "
+                f"{count_right(model, train_pairs, char_to_id, id_to_char):>3}/{len(train_pairs)}  "
                 f"{book_loss(model, book_val):>9.3f}  {recent:>13}  {(time.time() - start_time) / 60:>4.1f}",
                 flush=True,
             )
@@ -155,7 +155,7 @@ def main() -> None:
         tries, advantages = [], []
         for i in picks:
             question, right = rl_pairs[i]
-            start, texts = write_tries(model, question, stoi, itos, gen)        # 1. write
+            start, texts = write_tries(model, question, char_to_id, id_to_char, gen)        # 1. write
             scores = torch.tensor([score(t, right) for t in texts])             # 2. score
             round_scores.append(scores.mean().item())
             for t, adv in zip(texts, scores - scores.mean()):                   # 3. advantage
@@ -164,7 +164,7 @@ def main() -> None:
                     advantages.append(adv)
         loss = torch.tensor(0.0)
         if tries:
-            log_chances = average_log_chances(model, tries, stoi)
+            log_chances = average_log_chances(model, tries, char_to_id)
             loss = -(torch.stack(advantages) * log_chances).sum() / (QUESTIONS * TRIES)
         bx, by = get_batch(book_train, run.context, BOOK_CHUNKS, gen)
         loss = loss + batch_loss(model, bx, by)                                 # 4. + a little book
@@ -179,19 +179,19 @@ def main() -> None:
     print("3. After: what changed on the RL questions")
     print("=" * 70)
     for q, want in rl_pairs:
-        now = answer(model, q, stoi, itos)
+        now = answer(model, q, char_to_id, id_to_char)
         if (before[q] == want) != (now == want):
             mark = "fixed " if now == want else "broken"
             print(f"  {mark} {q:<44} {before[q]!r} → {now!r}")
     print()
     print("Held-back questions (never used in RL):")
     for q, want in test_pairs:
-        got = answer(model, q, stoi, itos)
+        got = answer(model, q, char_to_id, id_to_char)
         print(f"  {'✓' if got == want else '✗'} {q:<44} → {got}")
     print()
 
     # ---------- 4. Saving ----------
-    save_checkpoint(run.rl_model, model, stoi=stoi)
+    save_checkpoint(run.rl_model, model, char_to_id=char_to_id)
     print("=" * 70)
     print(f"4. Saved the RL model to {run.rl_model.relative_to(run.folder.parents[1])}")
     print("=" * 70)

@@ -18,7 +18,7 @@ Grouped in the order they come up in the project. **Also called** gives the tech
 | **Vocabulary** | Each **different** token, listed once, with its ID. Alice: 75 characters. | vocab | Step 1 |
 | **Vocabulary size** | How many different tokens there are (75). Decides the size of the tables. | vocab size, `V` | Step 3 |
 | **ID** | The number given to each token in the vocabulary (`A` = 14, `t` = 62). Sorted, so it never changes. | token ID, index | Step 1 |
-| **stoi / itos** | Two dictionaries: character → ID ("string to integer") and ID → character ("integer to string"). | | Step 1 |
+| **char_to_id / id_to_char** | Two dictionaries: character → ID (for encoding) and ID → character (for decoding). Other code often calls them `char_to_id` and `id_to_char` ("string to integer", "integer to string"). | | Step 1 |
 | **encode / decode** | Text → list of IDs, and back. | | Step 1 |
 | **Tensor** | A list (or table) of numbers that PyTorch can do fast maths on. The book becomes one long tensor of IDs. | | Step 2 |
 | **Shape** | How many numbers a tensor has in each direction. `(144599,)` = one long row; `(4, 8)` = 4 rows of 8. | | Step 2 |
@@ -145,18 +145,17 @@ Grouped in the order they come up in the project. **Also called** gives the tech
 | **Answer-only loss** | In fine-tuning, the loss only counts the answer characters. The question is still read (it's in the context) but not scored. Took Alice from 5/208 to 207/208 (together with bigger nudges and dropout off). | **loss masking** | Step 6.3 |
 | **Forgetting** | After training only on Q&A, the model got worse at the book (loss 1.541 → 5.476): new training overwrote old knowledge. Fixed by mixing 8 book chunks into every round. | **catastrophic forgetting**; the fix: replay / data mixing | Step 6.3 |
 | **Best guess (no marbles)** | Always pick the most likely next character, instead of pulling a marble. Used for answers, where we want the model's best answer, not variety. | **greedy decoding**, argmax | Step 6.3 |
-| **Exact match** | An answer counts as right only if it is exactly the expected text. | exact-match accuracy | Step 6.3 |
+| **Exact match** | An answer counts as right only if every character is the same as the right answer, nothing more, nothing less. | **exact match (EM)**, exact-match accuracy | Steps 6, 7 |
 | **Serving** | Running a trained model as a server that apps send questions to, and get answers back from. No training happens. | **inference serving** | Step 8 |
 | **vLLM** | A popular open-source program that serves LLMs fast. It has its own code for each model type (GPT-2, Llama…), so it can only run models in a shape it knows. | **vLLM** | Step 8 |
 | **The OpenAI chat API** | The request format most apps use: send a list of messages to `/v1/chat/completions`, get the answer in `choices[0].message.content`. Many servers, vLLM included, speak it. | **OpenAI-compatible API** | Step 8 |
-| **Chat template** | A small rule, stored with the tokenizer, that turns a message list into the exact text the model was trained on: `who is Luna` → `Question: Who is Luna?\nAnswer: `. | **chat template** (Jinja) | Step 8.3 |
+| **Chat template** | The exact text format around a question, stored with the tokenizer, that turns a message list into the text the model was trained on: `who is Luna` → `Question: Who is Luna?\nAnswer: `. It must match training exactly, even the space. | **chat template** (Jinja), prompt template | Steps 6.3, 8.3 |
 | **Stop text** | Text that ends the answer as soon as the model writes it. Ours is the blank line, `\n\n`, because the model has no end token. | **stop sequence** | Step 8.5 |
 | **How much text fits** | The most tokens (question + answer) the model can see at once: the number of seat cards. 64, then 128 for serving. | **context length** / `max_model_len` | Step 8.6 |
 | **Sliding window** | When the text gets too long, forget the oldest characters and keep the last 64. Our `answer()` does it; vLLM doesn't, so answers there must fit. | **sliding window** | Step 8.6 |
 | **Saved seat notes** | While writing, vLLM keeps every seat's label and message, so the next character doesn't recompute them. | **KV cache** | Step 8.4 |
 | **Exact rewrite** | Writing the same model in another layout (padding with zeros, extra numbers holding the average, a constant 1) so the answers don't change at all. | **model conversion / export** | Step 8.2 |
 | **Hugging Face format** | The usual way to share a model: `config.json` (the shape), `model.safetensors` (the numbers), `tokenizer.json`, `tokenizer_config.json`. | **HF format**, safetensors | Step 8.2 |
-| **Chat template** | The exact text format around a question (`Question: …\nAnswer: `). The prompt in use must match training exactly, even the space. | prompt template | Step 6.3 |
 | **Prompt** | What the model is given to continue. In `chat()`: `Question: <your text>\nAnswer: `. | prompt, input | Step 6.4 |
 | **Inference** | Using a trained model to get answers, with no training: what `chat()` does. | inference, generation | Step 6.4 |
 | **Out-of-vocabulary character** | A character the model has no ID card for (e.g. an emoji). `chat()` refuses it politely. | OOV, unknown token (`<unk>`) | Step 6.4 |
@@ -166,7 +165,6 @@ Grouped in the order they come up in the project. **Also called** gives the tech
 | **GRPO** | An RL method that compares each try with its own group's average instead of training a separate scoring model. Used for DeepSeek-R1. We use a simplified version. | group relative policy optimisation | Step 7.1 |
 | **Right in at least one of 8 tries** | Counts a question as right if any of 8 marble-pulled answers is right. Tells you what RL could possibly reward. | **pass@8** (pass@k) | Step 7.1 |
 | **Typical chance per character** | Average the log(chance) of each character of an answer, then undo the log: e^average. One number for "how sure is the model of this whole answer": 0.0567 (pretrained) → 0.9412 (fine-tuned) → 0.9708 (RL) for "A faded blue." | **geometric mean** of the chances (its −log is the per-character loss; e^loss is the **perplexity**) | Step 7.4 |
-| **Exact match** | An answer counts as right only if every character is the same as the right answer, nothing more, nothing less. | **exact match (EM)** | Steps 6, 7 |
 | **Flattening the chances** | Dividing the scores by a number above 1 before softmax, so unlikely characters become more likely (more variety, more mistakes). Below 1 makes it more sure. | **temperature** | Step 7.1 |
 | **Sharpening** | What RL mostly does: turn an answer the model *sometimes* writes into the one it *usually* writes. | (RL) sharpening, distribution sharpening | Step 7.1 |
 | **Score-checker** | The tiny program that compares the model's answer with the right one and gives 1 or 0. In RL the right answer is only used here, never as training text. | **verifier**, reward function | Step 7.2 |

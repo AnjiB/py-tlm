@@ -98,15 +98,15 @@ def write(table: nn.Embedding, start: int, length: int, gen: torch.Generator) ->
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_BOOK
     book = load_book(path)
-    stoi, itos = build_char_vocab(book)
-    vocab_size = len(stoi)
-    data = torch.tensor(encode(book, stoi), dtype=torch.long)
+    char_to_id, id_to_char = build_char_vocab(book)
+    vocab_size = len(char_to_id)
+    data = torch.tensor(encode(book, char_to_id), dtype=torch.long)
     train_data, val_data = split_data(data, TRAIN_SHARE)
 
     # The characters we look at in parts 1, 2 and 4 (only if this book has them).
-    t = stoi.get("t")
-    h = stoi.get("h")
-    example_cols = [stoi[c] for c in ["w", "e", " ", "h"] if c in stoi]
+    t = char_to_id.get("t")
+    h = char_to_id.get("h")
+    example_cols = [char_to_id[c] for c in ["w", "e", " ", "h"] if c in char_to_id]
 
     # ---------- 1. Create the table ----------
     torch.manual_seed(SEED)
@@ -118,12 +118,12 @@ def main() -> None:
         p = chances(table, t)
         print("Row 't' before training (4 of its columns):")
         for col in example_cols:
-            print(f"  next {show(itos[col])!s:6} score {table.weight[t, col].item():6.3f}   chance {p[col].item():6.2%}")
+            print(f"  next {show(id_to_char[col])!s:6} score {table.weight[t, col].item():6.3f}   chance {p[col].item():6.2%}")
         top = int(torch.argmax(p))
-        print(f"  The random favourite after 't' is {show(itos[top])!r} ({p[top].item():.1%}).")
+        print(f"  The random favourite after 't' is {show(id_to_char[top])!r} ({p[top].item():.1%}).")
     print(f"Fair guessing would give every character 1/{vocab_size} = {1 / vocab_size:.2%}.")
     gen = torch.Generator().manual_seed(WRITE_SEED)
-    sample = "".join(itos[i] for i in write(table, stoi.get("\n", 0), 100, gen))
+    sample = "".join(id_to_char[i] for i in write(table, char_to_id.get("\n", 0), 100, gen))
     print(f"What the random table writes:\n{sample}")
     print()
 
@@ -149,7 +149,7 @@ def main() -> None:
             new_score = demo.weight[t, col].item()
             mark = " ✓" if col == h else ""
             print(
-                f"  {show(itos[col])!s:6} score {old_score:6.3f} → {new_score:6.3f}"
+                f"  {show(id_to_char[col])!s:6} score {old_score:6.3f} → {new_score:6.3f}"
                 f"   chance {p_old[col].item():6.2%} → {p_new[col].item():6.2%}{mark}"
             )
         new_loss = F.cross_entropy(demo(torch.tensor([t])), torch.tensor([h]))
@@ -185,14 +185,14 @@ def main() -> None:
     print("4. Look inside: trained chances vs. plain counting")
     print("=" * 70)
     for ch in ["t", "h", "q", "."]:
-        if ch not in stoi or counts[stoi[ch]].sum() == 0:
+        if ch not in char_to_id or counts[char_to_id[ch]].sum() == 0:
             continue
-        row = stoi[ch]
+        row = char_to_id[ch]
         p_trained = chances(table, row)
         p_counted = counts[row] / counts[row].sum()
         print(f"After {show(ch)!r}:")
         for col in torch.argsort(p_counted, descending=True)[:5].tolist():
-            print(f"  {show(itos[col])!s:6} trained {p_trained[col].item():6.1%}   counted {p_counted[col].item():6.1%}")
+            print(f"  {show(id_to_char[col])!s:6} trained {p_trained[col].item():6.1%}   counted {p_counted[col].item():6.1%}")
     print()
 
     # ---------- 5. Writing ----------
@@ -200,7 +200,7 @@ def main() -> None:
     print(f"5. The trained table writes {WRITE_LENGTH} characters")
     print("=" * 70)
     gen = torch.Generator().manual_seed(WRITE_SEED)
-    print("".join(itos[i] for i in write(table, stoi.get("\n", 0), WRITE_LENGTH, gen)))
+    print("".join(id_to_char[i] for i in write(table, char_to_id.get("\n", 0), WRITE_LENGTH, gen)))
 
 
 if __name__ == "__main__":

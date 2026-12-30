@@ -130,8 +130,8 @@ def convert(model: TinyGPT) -> dict[str, torch.Tensor]:
     return {k: v.detach().contiguous().float() for k, v in sd.items()}
 
 
-def tokenizer_json(stoi: dict[str, int]) -> dict:
-    """One character = one token, IDs exactly as our stoi. Decoding glues them back together."""
+def tokenizer_json(char_to_id: dict[str, int]) -> dict:
+    """One character = one token, IDs exactly as our char_to_id. Decoding glues them back together."""
     return {
         "version": "1.0",
         "truncation": None,
@@ -141,19 +141,19 @@ def tokenizer_json(stoi: dict[str, int]) -> dict:
         "pre_tokenizer": {"type": "Split", "pattern": {"Regex": "[\\s\\S]"}, "behavior": "Isolated", "invert": False},
         "post_processor": None,
         "decoder": {"type": "Fuse"},
-        "model": {"type": "WordLevel", "vocab": stoi, "unk_token": "?"},
+        "model": {"type": "WordLevel", "vocab": char_to_id, "unk_token": "?"},
     }
 
 
 def export(checkpoint: Path, folder: Path, names: list[str]) -> None:
     model, saved = load_checkpoint(checkpoint)
-    stoi = saved["stoi"]
+    char_to_id = saved["char_to_id"]
     folder.mkdir(parents=True, exist_ok=True)
     save_file(convert(model), folder / "model.safetensors", metadata={"format": "pt"})
     config = {
         "architectures": ["GPT2LMHeadModel"],
         "model_type": "gpt2",
-        "vocab_size": len(stoi),
+        "vocab_size": len(char_to_id),
         "n_positions": model.context_length,
         "n_embd": WIDE,
         "n_layer": BLOCKS,
@@ -172,7 +172,7 @@ def export(checkpoint: Path, folder: Path, names: list[str]) -> None:
     }
     (folder / "config.json").write_text(json.dumps(config, indent=2))
     (folder / "generation_config.json").write_text(json.dumps({"temperature": 1.0, "top_p": 1.0}, indent=2))
-    (folder / "tokenizer.json").write_text(json.dumps(tokenizer_json(stoi), ensure_ascii=False, indent=1))
+    (folder / "tokenizer.json").write_text(json.dumps(tokenizer_json(char_to_id), ensure_ascii=False, indent=1))
     tok_config = {
         "tokenizer_class": "PreTrainedTokenizerFast",
         "model_max_length": model.context_length,

@@ -23,18 +23,18 @@ Model: I only know about Luna and the Magic Garden.
 
 ## 2. How: the whole plan
 
-| Stage | What happens | Where | Status |
-|---|---|---|---|
-| **Character model** | text → characters → IDs → a GPT that guesses the next character | [`character/`](character/README.md) | done |
-| 1. Tokenization | four tokenizers compared: characters, words, our own BPE, GPT-2's | [Tokenization](character/Tokenization.md) | done |
-| 2. Dataset | the book as numbers, train / validation split, batches | step 2 | done |
-| 3. Bigram | a 75 × 75 table learns "which character follows which" (and [the same at 10 × 10, every number by hand](character/Bigram-10x10.md)) | step 3 | done |
-| 4. Attention | look back at the whole chunk before guessing | step 4 | done |
-| 5. **Pretraining** | the tiny GPT: 4 blocks, 4 heads, layer norm, dropout; reads *Alice* + *Luna* | step 5 | done |
-| 6. **Fine-tuning (SFT)** | teach it the question → answer format; answer-only loss | step 6 | done |
-| 7. **RL** | it writes its own answers, scores 1 or 0, and is nudged toward what scored | step 7 | done |
-| **Serving** | rewrite it exactly as GPT-2, serve it with **vLLM** in Docker, OpenAI API | [`vllm/`](vllm/README.md) | done |
-| **BPE model** | the same journey with sub-word tokens instead of characters | [`bpe/`](bpe/README.md) | next |
+| Stage | What happens | Where |
+|---|---|---|
+| **Character model** | text → characters → IDs → a GPT that guesses the next character | [`character/`](character/README.md) |
+| 1. Tokenization | four tokenizers compared: characters, words, our own BPE, GPT-2's | [Tokenization](character/Tokenization.md) |
+| 2. Dataset | the book as numbers, train / validation split, batches | step 2 |
+| 3. Bigram | a 75 × 75 table learns "which character follows which" (and [the same at 10 × 10, every number by hand](character/Bigram-10x10.md)) | step 3 |
+| 4. Attention | look back at the whole chunk before guessing | step 4 |
+| 5. **Pretraining** | the tiny GPT: 4 blocks, 4 heads, layer norm, dropout; reads *Alice* + *Luna* | step 5 |
+| 6. **Fine-tuning (SFT)** | teach it the question → answer format; answer-only loss | step 6 |
+| 7. **RL** | it writes its own answers, scores 1 or 0, and is nudged toward what scored | step 7 |
+| **Serving** | rewrite it exactly as GPT-2, serve it with **vLLM** in Docker, OpenAI API | [`vllm/`](vllm/README.md) |
+| **BPE model** | the same journey with sub-word tokens instead of characters | [`bpe/`](bpe/README.md) |
 
 The result of the three training stages, on the same 343 Luna questions (the chart above, real output of `step7_compare.py`):
 
@@ -54,7 +54,7 @@ The result of the three training stages, on the same 343 Luna questions (the cha
 | [uv](https://docs.astral.sh/uv/) | runs everything; installs Python 3.13 and PyTorch for you | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | A computer with 8 GB RAM | training | CPU only, no GPU needed |
 | About 1 GB of disk | Python + PyTorch (660 MB) | each trained model is 264 KB |
-| Time | step 5: 11 min, step 6: 5 min, step 7: 15 min | measured on an Apple M4 Max CPU; slower machines take longer |
+| Time | step 5: about 11 min, step 6: 5 min, step 7: 15 min | on a laptop CPU; slower machines take longer |
 | [Docker](https://docs.docker.com/get-docker/) | only for serving with vLLM | 4 GB of memory for Docker, 6 GB of disk: see [minimum hardware](vllm/README.md#minimum-hardware) |
 
 No maths beyond school: every term is in the [Glossary](GLOSSARY.md).
@@ -171,7 +171,3 @@ py-tlm/
 ├── checkpoints/         trained models (made by the scripts, not in git)
 └── hf_models/           exported models for vLLM (made by export_hf.py, not in git)
 ```
-
-## See also
-
-*Alice's Adventures in Wonderland* by Lewis Carroll is public domain (Project Gutenberg). For the same GPT at a much bigger scale, on GPUs, see Andrej Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT).

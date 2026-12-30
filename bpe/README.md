@@ -1,6 +1,6 @@
 # The BPE model (next)
 
-> **Status: planned.** Nothing here is trained yet. This page is the plan; each step will get its script, its real output and its calculations, like the [character model](../character/README.md).
+> **Status: planned.** Nothing here is trained yet. This page is the plan; each step will get its script, its real output and its calculations, like the [character model](../character/README.md). Every term is in the [Glossary](../GLOSSARY.md).
 
 ## The question
 
