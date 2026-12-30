@@ -1,0 +1,9 @@
+# The same run with a 128-character context: question + answer fit, so vLLM can serve it
+# (vllm/README.md, "The 64-character wall").
+
+name = "luna-ctx128"
+context = 128
+books = ["data/alice.txt", "data/luna.txt"]
+qa_train = "data/luna_qa.txt"
+qa_test = "data/luna_qa_test.txt"
+rl = "data/luna_qa_rl.txt"

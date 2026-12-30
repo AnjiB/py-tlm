@@ -1,0 +1,294 @@
+Question: What animal is Luna?
+Answer: A little white rabbit.
+
+Question: Describe Luna.
+Answer: A little white rabbit.
+
+Question: Where is Luna's house?
+Answer: In a cozy burrow beneath a giant oak tree.
+
+Question: Where does the little rabbit live?
+Answer: In a cozy burrow beneath a giant oak tree.
+
+Question: Who does the little rabbit live with?
+Answer: Her grandmother, Nana Bunny.
+
+Question: Who is Luna's grandmother?
+Answer: Her grandmother, Nana Bunny.
+
+Question: Who is Nana Bunny to Luna?
+Answer: Luna's grandmother.
+
+Question: What is Nana Bunny?
+Answer: Luna's grandmother.
+
+Question: What is on Nana Bunny's face?
+Answer: Tiny spectacles.
+
+Question: What spectacles does Nana Bunny wear?
+Answer: Tiny spectacles.
+
+Question: What does Luna have for breakfast?
+Answer: Fresh clover pancakes with honey.
+
+Question: What does Nana Bunny cook in the morning?
+Answer: Fresh clover pancakes with honey.
+
+Question: What was Luna picking in the forest?
+Answer: Dandelions for Nana Bunny's tea.
+
+Question: Why was Luna collecting dandelions?
+Answer: Dandelions for Nana Bunny's tea.
+
+Question: Where was the gate hidden?
+Answer: Behind a curtain of climbing roses.
+
+Question: What was in front of the gate?
+Answer: Behind a curtain of climbing roses.
+
+Question: What color is the secret gate?
+Answer: A faded blue.
+
+Question: What color was the gate?
+Answer: A faded blue.
+
+Question: What is carved on the secret gate?
+Answer: Stars and moons.
+
+Question: What carvings did Luna see on the gate?
+Answer: Stars and moons.
+
+Question: Where does the gate go?
+Answer: To the Magic Garden.
+
+Question: What is through the gate?
+Answer: To the Magic Garden.
+
+Question: Who can enter the garden?
+Answer: Someone with a pure heart.
+
+Question: Who is allowed into the garden?
+Answer: Someone with a pure heart.
+
+Question: Who was crying under a mushroom?
+Answer: A tiny field mouse named Pip.
+
+Question: Who did Luna find in the forest?
+Answer: A tiny field mouse named Pip.
+
+Question: What is the mouse's name?
+Answer: Pip.
+
+Question: Who is the field mouse?
+Answer: Pip.
+
+Question: Why was Pip sad?
+Answer: He was lost.
+
+Question: What was the matter with Pip?
+Answer: He was lost.
+
+Question: What was Pip gathering for winter?
+Answer: Seeds for his family's winter storage.
+
+Question: What was the field mouse collecting?
+Answer: Seeds for his family's winter storage.
+
+Question: Where does Pip's family live?
+Answer: In the roots of a willow tree near a babbling brook.
+
+Question: Where does the field mouse live?
+Answer: In the roots of a willow tree near a babbling brook.
+
+Question: Who had a basket of apples?
+Answer: Mrs. Hedgehog.
+
+Question: Who carried the heavy apples?
+Answer: Mrs. Hedgehog.
+
+Question: What was missing for the squirrels?
+Answer: Their favorite acorn.
+
+Question: What were the baby squirrels looking for?
+Answer: Their favorite acorn.
+
+Question: How many squirrels were there?
+Answer: Three.
+
+Question: How many baby squirrels lost their acorn?
+Answer: Three.
+
+Question: Who did Luna and Pip help by the log?
+Answer: Mr. Turtle.
+
+Question: Who did Luna turn over?
+Answer: Mr. Turtle.
+
+Question: What did Pip's family eat?
+Answer: Seeds and berries.
+
+Question: What did Luna eat at Pip's home?
+Answer: Seeds and berries.
+
+Question: What was on Luna's windowsill?
+Answer: A golden key.
+
+Question: What opens the secret gate?
+Answer: A golden key.
+
+Question: What happened when Luna used the key?
+Answer: The gate swung open with a musical chime.
+
+Question: What did the gate do when it opened?
+Answer: The gate swung open with a musical chime.
+
+Question: What is in the middle of the garden?
+Answer: A fountain of white marble.
+
+Question: What is the fountain like?
+Answer: A fountain of white marble.
+
+Question: Who is the Guardian?
+Answer: Celeste, the Guardian of the Magic Garden.
+
+Question: Who was waiting at the fountain?
+Answer: Celeste, the Guardian of the Magic Garden.
+
+Question: What is Celeste wearing?
+Answer: A crown of flowers.
+
+Question: What crown does the Guardian wear?
+Answer: A crown of flowers.
+
+Question: What do the seeds look like?
+Answer: Like tiny opals.
+
+Question: What are the seeds like?
+Answer: Like tiny opals.
+
+Question: Where are the seeds kept?
+Answer: In a wooden box in a crystal greenhouse.
+
+Question: Where does Celeste keep the Magic Seeds?
+Answer: In a wooden box in a crystal greenhouse.
+
+Question: Which seed did Luna pick?
+Answer: A small seed with a soft golden light.
+
+Question: What seed did Luna choose?
+Answer: A small seed with a soft golden light.
+
+Question: What did Luna dig the hole with?
+Answer: A tiny silver trowel.
+
+Question: What tool did Celeste give Luna?
+Answer: A tiny silver trowel.
+
+Question: What water did Luna give the seed?
+Answer: Water from the Fountain of Kindness.
+
+Question: Where did the water come from?
+Answer: Water from the Fountain of Kindness.
+
+Question: What do the Comfort Flowers do?
+Answer: They ease any sadness.
+
+Question: What are the Comfort Flowers for?
+Answer: They ease any sadness.
+
+Question: What do the Courage Roses do?
+Answer: They help you be brave.
+
+Question: What are the Courage Roses for?
+Answer: They help you be brave.
+
+Question: What did Luna see in the water of the pool?
+Answer: All the kind things she had done.
+
+Question: What did Luna see in the pool?
+Answer: All the kind things she had done.
+
+Question: Where do the animals eat together?
+Answer: The Sharing Circle.
+
+Question: Where is the feast?
+Answer: The Sharing Circle.
+
+Question: What grew from the seed?
+Answer: A Kindness Flower.
+
+Question: What flower did Luna grow?
+Answer: A Kindness Flower.
+
+Question: What came from the Kindness Flower?
+Answer: Tiny glowing seeds that spread kindness.
+
+Question: What did the flower release?
+Answer: Tiny glowing seeds that spread kindness.
+
+Question: What did Luna get from the Guardian?
+Answer: A golden locket shaped like a flower.
+
+Question: What did Celeste give to Luna?
+Answer: A golden locket shaped like a flower.
+
+Question: What was waiting at home for Luna?
+Answer: A warm cup of chamomile tea.
+
+Question: What did Nana Bunny make for Luna?
+Answer: A warm cup of chamomile tea.
+
+Question: Who is the grumpy animal?
+Answer: Mr. Badger.
+
+Question: Which animal is grumpy but kind?
+Answer: Mr. Badger.
+
+Question: What animal is Hazel?
+Answer: A little brown bunny.
+
+Question: Who is the new bunny?
+Answer: A little brown bunny.
+
+Question: What is the greatest magic?
+Answer: Kindness.
+
+Question: What magic is the most powerful?
+Answer: Kindness.
+
+Question: What was falling at the end?
+Answer: The first snow of winter.
+
+Question: What fell outside at the end?
+Answer: The first snow of winter.
+
+Question: Who is the main character of the story?
+Answer: Luna, a little rabbit who learns that kindness is magic.
+
+Question: What is this story about?
+Answer: Luna, a little rabbit who learns that kindness is magic.
+
+Question: What is a star?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: Who is the king?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: How do fish swim?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: What is a phone?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: What is music?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: Who built the pyramids?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: What is ice?
+Answer: I only know about Luna and the Magic Garden.
+
+Question: How do trees grow?
+Answer: I only know about Luna and the Magic Garden.
+

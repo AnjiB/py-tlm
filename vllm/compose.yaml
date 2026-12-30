@@ -1,0 +1,16 @@
+# docker compose -f vllm/compose.yaml up -d --build     (from the repository folder)
+# docker compose -f vllm/compose.yaml logs -f            wait for "Application startup complete"
+# docker compose -f vllm/compose.yaml down               stop and remove it
+services:
+  tinygpt:
+    build:
+      context: ..
+      dockerfile: vllm/Dockerfile
+      args:
+        MODEL: hf_models/luna-ctx128/rl      # or hf_models/<your run>/rl
+    image: tinygpt-vllm
+    container_name: tinygpt
+    ports:
+      - "127.0.0.1:8010:8000"                # only this computer can reach it
+    shm_size: 1g                             # vLLM needs 160 MB; Docker's default is 64 MB
+    restart: unless-stopped

@@ -1,0 +1,156 @@
+Question: Which animal is late?
+Answer: The White Rabbit.
+
+Question: Where did Alice go down?
+Answer: Down a rabbit-hole.
+
+Question: What is Alice’s cat called?
+Answer: Her cat Dinah.
+
+Question: Which bottle does Alice find?
+Answer: A bottle that says DRINK ME.
+
+Question: Which cake does Alice find?
+Answer: A cake that says EAT ME.
+
+Question: What does Alice use to open the door?
+Answer: A little golden key.
+
+Question: What lies past the small door?
+Answer: A lovely garden.
+
+Question: What fills the pool?
+Answer: Her own tears.
+
+Question: Who runs the Caucus-race?
+Answer: The Dodo.
+
+Question: Which race do they run to get dry?
+Answer: A Caucus-race.
+
+Question: Which prize does Alice win?
+Answer: A thimble.
+
+Question: What sweets does Alice hand out?
+Answer: Comfits.
+
+Question: Which animal tells a sad tale?
+Answer: The Mouse.
+
+Question: What does the White Rabbit call Alice?
+Answer: Mary Ann.
+
+Question: Who comes down the chimney?
+Answer: Bill the Lizard.
+
+Question: What did the White Rabbit drop?
+Answer: His fan and gloves.
+
+Question: Who is smoking on the mushroom?
+Answer: The Caterpillar.
+
+Question: What does the Caterpillar sit upon?
+Answer: On a mushroom.
+
+Question: What is the Caterpillar puffing?
+Answer: A hookah.
+
+Question: How does the mushroom change Alice?
+Answer: One side makes her grow taller and the other side makes her shorter.
+
+Question: Who calls Alice a serpent?
+Answer: The Pigeon.
+
+Question: Whose baby turns into a pig?
+Answer: The Duchess.
+
+Question: What does the baby become?
+Answer: Into a pig.
+
+Question: What makes them sneeze in the kitchen?
+Answer: Pepper.
+
+Question: Which cat can disappear?
+Answer: The Cheshire Cat.
+
+Question: What remains of the Cheshire Cat?
+Answer: Its grin.
+
+Question: Who are the guests at the tea-party?
+Answer: The Hatter, the March Hare and the Dormouse.
+
+Question: Who keeps falling asleep?
+Answer: The Dormouse.
+
+Question: Which riddle has no answer?
+Answer: Why is a raven like a writing-desk?
+
+Question: Why does the tea-party never end?
+Answer: It is always six o’clock, so it is always tea-time.
+
+Question: Who are the sisters in the well?
+Answer: Elsie, Lacie and Tillie.
+
+Question: Which queen shouts off with his head?
+Answer: The Queen of Hearts.
+
+Question: What is the Queen’s favourite order?
+Answer: Off with her head!
+
+Question: What are the three gardeners painting?
+Answer: They paint the white roses red.
+
+Question: What do they use as mallets?
+Answer: Flamingoes.
+
+Question: What do they use as balls?
+Answer: Hedgehogs.
+
+Question: Which game uses hedgehogs?
+Answer: Croquet.
+
+Question: Who brings Alice to the Mock Turtle?
+Answer: The Gryphon.
+
+Question: Who sobs and sings about soup?
+Answer: The Mock Turtle.
+
+Question: Which dance has lobsters?
+Answer: The Lobster Quadrille.
+
+Question: Who is the thief of the tarts?
+Answer: The Knave of Hearts.
+
+Question: What did the Queen make that was stolen?
+Answer: The tarts.
+
+Question: Who judges the trial?
+Answer: The King.
+
+Question: What does Alice call the court?
+Answer: You are nothing but a pack of cards!
+
+Question: How does Alice’s adventure finish?
+Answer: She wakes up on the bank by her sister.
+
+Question: Was it all just a dream?
+Answer: Yes, it was a curious dream.
+
+Question: What does Alice’s sister read?
+Answer: A book with no pictures or conversations.
+
+Question: Who is the girl in the story?
+Answer: Alice.
+
+Question: What is a planet?
+Answer: I only know about Alice in Wonderland.
+
+Question: Who invented the phone?
+Answer: I only know about Alice in Wonderland.
+
+Question: How do birds fly?
+Answer: I only know about Alice in Wonderland.
+
+Question: What is a car?
+Answer: I only know about Alice in Wonderland.
+

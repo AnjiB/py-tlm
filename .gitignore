@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.ruff_cache/
+.pytest_cache/
+
+# Trained models: made by the step scripts, big, and different for every run
+checkpoints/
+hf_models/
+
+# Editors and the OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

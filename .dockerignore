@@ -1,0 +1,3 @@
+# Only the exported models go into the vLLM image (vllm/Dockerfile).
+*
+!hf_models/

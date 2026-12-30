@@ -1,0 +1,14 @@
+# The run used in character/README.md: pretrain on Alice + Luna, then Luna questions.
+# Copy this file to train on your own files (see the README, "Use your own files").
+
+name = "luna"                                   # models go to checkpoints/luna/
+context = 64                                    # characters the model can see at once
+books = ["data/alice.txt", "data/luna.txt"]     # pretraining; the last 10% of the FIRST book is held back
+qa_train = "data/luna_qa.txt"                   # fine-tuning: questions + right answers
+qa_test = "data/luna_qa_test.txt"               # held back: only to check new wordings
+rl = "data/luna_qa_rl.txt"                      # RL: new wordings, answers only for scoring
+
+# Optional, the defaults:
+# pretrain_rounds = 20000
+# finetune_rounds = 6000
+# rl_rounds = 300

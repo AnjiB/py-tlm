@@ -1,0 +1,8 @@
+# The first fine-tuning try, before we switched to Luna (character/README.md, Step 6):
+# pretrain on Alice only, fine-tune on Alice questions. No RL file.
+
+name = "alice"
+context = 64
+books = ["data/alice.txt"]
+qa_train = "data/alice_qa.txt"
+qa_test = "data/alice_qa_test.txt"
