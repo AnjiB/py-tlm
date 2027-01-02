@@ -653,7 +653,7 @@ All of `bead`:
 
 ### Are the seat numbers weights?
 
-**Yes: learned weights, but nothing is multiplied.** The seat table is looked up and added, like table 1 is looked up. Both start random and both are nudged by training: when the loss says "this logit should go up", the push travels back through the addition to **both** the letter's vector and the seat's vector, because both made up the sum.
+**Yes. They are learned weights, but nothing is multiplied.** The seat table is looked up and added, like table 1 is looked up. Both start random and both are nudged by training: when the loss says "this logit should go up", the push travels back through the addition to **both** the letter's vector and the seat's vector, because both made up the sum.
 
 | Table | Learned numbers (real model) | How it is used |
 |---|---:|---|

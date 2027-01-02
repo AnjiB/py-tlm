@@ -648,9 +648,9 @@ Looking up `A`, `l`, `i`, `c` gives a 4 × 4 block: 4 positions × 4 numbers.
 
 | Part | Imaginary (d = 4) | Real step 4 (d = 64) | Depends on the vocabulary? |
 |---|---|---|---|
-| Embedding | 75 × 4 | 75 × 64 = 4,800 | yes: one row per token |
-| Attention | 4 × 4 shapes | 64 × 64 shapes | no: only on d |
-| Output | 4 × 75 | 64 × 75 = 4,800 | yes: one column per token |
+| Embedding | 75 × 4 | 75 × 64 = 4,800 | Yes. One row per token. |
+| Attention | 4 × 4 shapes | 64 × 64 shapes | No. Only on d. |
+| Output | 4 × 75 | 64 × 75 = 4,800 | Yes. One column per token. |
 
 The bigram model is the special case with **no middle**: each row's 75 numbers *are* the next-character probabilities. That's why it can only look one character back, and what step 4 fixes.
 
@@ -1131,6 +1131,43 @@ A table of **75 rows × 32 numbers** (`nn.Embedding(75, 32)`; 32 is a setting we
 **Difference from the bigram:** a bigram row *is* the answer (75 logits for the next character). An embedding row is a **description** of the character itself, which can be **mixed** with the descriptions of earlier characters before guessing. Nobody decides what each number means; training finds useful ones.
 
 For a chunk like `'Alice wa'`, the lookup gives one vector per character: shape `(8, 32)`.
+
+#### What the vectors learned: which characters ended up close?
+
+The column names in the made-up examples ([attention in words](Attention-in-words.md): animal, thing, past, now) are invented. In the real model nobody gives a column a meaning: the 32 numbers start random and training nudges them. So what did they become? Compare whole vectors with **cosine similarity**: 1 = pointing the same way, 0 = unrelated, −1 = opposite. Real numbers from the pretrained two-book model (86 characters):
+
+```
+uv run character/look_at_vectors.py
+```
+
+| Pairs | Average similarity |
+|---|---:|
+| vowel – vowel (a e i o u) | 0.168 |
+| consonant – consonant (b c d f g h k l m n p r s t) | 0.076 |
+| vowel – consonant | −0.126 |
+| **digit – digit** (0–9) | **0.847** |
+
+| Capital vs small | Similarity |
+|---|---:|
+| `Q` – `q` | 0.781 |
+| `T` – `t` | 0.690 |
+| `O` – `o` | 0.663 |
+| `A` – `a` | 0.521 |
+
+| Character | Its 5 nearest |
+|---|---|
+| `1` | `6` 0.845, `8` 0.844, `2` 0.840, `3` 0.789, `5` 0.789 |
+| `.` | `?` 0.676, `!` 0.662, `:` 0.525, `]` 0.492, `)` 0.479 |
+| space | `-` 0.809, `(` 0.756, new line 0.690, `“` 0.521, `‘` 0.506 |
+| `o` | `O` 0.663, `a` 0.301, `0` 0.249, `y` 0.200, `]` 0.190 |
+| `q` | `Q` 0.781, `j` 0.564, `J` 0.528, `c` 0.476, `C` 0.450 |
+| `a` | `’` 0.536, `A` 0.521, `'` 0.467, `–` 0.339, `o` 0.301 |
+
+- **Nobody told it** what a digit, a vowel or a capital is; it only learned to guess the next character. Characters **followed by similar things** got similar vectors: after any digit comes another digit or a space; after `.`, `?` or `!` a space or a new line. The same effect as `f` and `j` in [two tables at 10 × 10, Step 8](Embedding-10x10.md#step-8-what-the-vectors-learned).
+- The groups show up only when whole vectors are compared: there is no "digit column" or "vowel column".
+- Vowels vs consonants is a **small** effect; digits, sentence endings and capital/small pairs are strong.
+- One oddity: `a` is closest to the apostrophe `’`. Why is a guess (perhaps both come before `t`, `s`, `l`, as in *can't*, *that's*, *all*); not checked.
+- Limits: one measure, one model, 32 numbers. Similar vectors are a hint, not proof of what the model "knows".
 
 ### 4.3 Position stamp: which seat each character sits in
 
@@ -1923,7 +1960,7 @@ Text after 20,000 rounds with dropout 0.1: `Alice was his if Cheshat did a side 
 token embedding + position embedding                  (once, at the start)
         │
         ▼
-┌─────────────── block (×4) ───────────────┐
+┌─────────────── block (×4) ────────────────┐
 │ 1. layer norm      rescale the vector     │
 │ 2. attention       4 heads + projection   │  look back and borrow
 │    → add the result to the vector         │
@@ -1936,10 +1973,10 @@ token embedding + position embedding                  (once, at the start)
 final layer norm  →  output layer  →  logits  →  softmax  →  probabilities
 ```
 
-| Part | Job | Looks at other words? |
+| Part | Job | Looks at other characters (seats)? |
 |---|---|---|
 | **Layer norm** | keeps the vector's numbers at a normal size | no |
-| **Attention** | borrows from earlier words | **yes, the only part that does** |
+| **Attention** | borrows from earlier characters | **Yes. The only part that does.** |
 | **Thinking layer** | each seat works on what it just borrowed | no |
 | **Add** | puts the result on top of the old vector, instead of replacing it | no |
 
@@ -1947,7 +1984,7 @@ Attention **collects** the clues; the thinking layer **works out** what they mea
 
 **What is a block?** One round of "look back, then think": layer norm → attention → add, then layer norm → thinking layer → add. TinyGPT stacks **4**. All 4 have the same parts in the same order, but **each has its own weights** (12,608 each), nudged separately. Each block starts from the vectors the previous one made, which already carry borrowed clues, so each round builds on the last, like reading a sentence several times and understanding a bit more each time. Nobody decides what each block does; training finds it. Real runs (context 8, with layer norm): 1 block 1.865, 4 blocks **1.815**. GPT-2 small has 12 blocks.
 
-**What layer norm does, with small numbers.** Every block *adds* onto the vector, so block after block the numbers can grow (without layer norm, 4 blocks blew up: validation loss 11.985, against 1.815 with it). Layer norm makes two moves. On the 4-number vector [2.834, 1.017, 1.773, 0] (made up, from [attention in words, Step 6](Attention-in-words.md#step-6-several-heads-purred-purrs-ripped-or-rips)):
+**What layer norm does, with small numbers.** Every block *adds* onto the vector, so block after block the numbers can grow (without layer norm, 4 blocks blew up: the validation loss spiked to 1,708 during training and ended at 11.985, against 1.815 with it). Layer norm makes two moves. On the 4-number vector [2.834, 1.017, 1.773, 0] (made up, from [attention in words, Step 6](Attention-in-words.md#step-6-several-heads-purred-purrs-ripped-or-rips)):
 
 ```
 1. center:   average = (2.834 + 1.017 + 1.773 + 0) ÷ 4 = 1.406
@@ -1957,7 +1994,7 @@ Attention **collects** the clues; the thinking layer **works out** what they mea
              1.377, −0.375, 0.354, −1.356            (each ÷ 1.037)
 ```
 
-Now the average is 0 and the spread 1, and the pattern is kept (the biggest is still the biggest). Ten times bigger in, [28.34, 10.17, 17.73, 0], gives exactly the same out (checked with PyTorch's `layer_norm`). Then each of the 32 positions has a learned **knob** (starts at 1) and **shift** (starts at 0): final = squashed × knob + shift. That is 32 + 32 = **64 weights** per layer norm. It rescales each word's vector on its own.
+Now the average is 0 and the spread 1, and the pattern is kept (the biggest is still the biggest). Ten times bigger in, [28.34, 10.17, 17.73, 0], gives exactly the same out (checked with PyTorch's `layer_norm`). Then each of the 32 positions has a learned **knob** (starts at 1) and **shift** (starts at 0): final = squashed × knob + shift. That is 32 + 32 = **64 weights** per layer norm. It rescales each character's vector on its own.
 
 **Where the weights come from, one table at a time.** A table's size is always *rows × numbers going in*: each row makes one number coming out, with one weight per number going in (in the cat example, 2 rows × 2 = 4 weights).
 
@@ -3329,7 +3366,7 @@ How each model's 15 numbers become one score (the script's sums use the unrounde
 
 | Model | Sum of the 15 log(probability) | ÷ 15 = average log(probability) | e^average = "typical probability per character" | Top pick every time? |
 |---|---|---|---|---|
-| pretrained | −43.060 | −43.060 ÷ 15 = −2.871 | e^−2.871 = 0.0567 (about 6%) | no: only 4 of 15 (`e`, the space, both `\n`) |
+| pretrained | −43.060 | −43.060 ÷ 15 = −2.871 | e^−2.871 = 0.0567 (about 6%) | No. Only 4 of 15 (`e`, the space, both `\n`). |
 | fine-tuned | −0.909 | −0.909 ÷ 15 = −0.061 | e^−0.061 = 0.9412 (94%) | yes, 15 of 15 |
 | RL | −0.445 | −0.445 ÷ 15 = −0.030 | e^−0.030 = 0.9708 (97%) | yes, 15 of 15 |
 
@@ -3450,6 +3487,7 @@ uv run character/step6_finetune.py      # step 6: fine-tune it on the Luna quest
 uv run character/step6_chat.py          # step 6.4: ask the fine-tuned model your own questions
 uv run character/step7_rl.py            # step 7: RL on the Luna questions (about 15 minutes), saves checkpoints/luna/rl.pt
 uv run character/step7_compare.py       # step 7.4: pretrained vs fine-tuned vs RL on the same questions (about 2 minutes)
+uv run character/look_at_vectors.py     # which characters got similar vectors (4.2, a few seconds)
 uv run character/step6_chat.py --rl     # chat with the RL model
 uv run character/step2_dataset.py data/other_book.txt   # or any .txt file
 ```

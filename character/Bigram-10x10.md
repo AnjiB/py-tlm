@@ -116,7 +116,7 @@ Total = 6.8683 + 4.4251 + 2.4614 + 0.1218 + 1.9708 + 0.2910 + 0.9578 + 0.2010 + 
 
 ### Is 22.9687 the row total?
 
-**Yes: the row total of the e^logit numbers**, not of the raw logits. The raw logits add up to 1.9269 + 1.4873 + 0.9007 − 2.1055 + 0.6784 − 1.2345 − 0.0431 − 1.6047 − 0.7521 + 1.6487 = 0.9021, but those can't be used: some are negative, and a probability can't be. **Every row has its own total**, because every row answers its own question ("after `a`…", "after `b`…"), and each row's probabilities add up to 100% on their own.
+**Yes. It is the row total of the e^logit numbers**, not of the raw logits. The raw logits add up to 1.9269 + 1.4873 + 0.9007 − 2.1055 + 0.6784 − 1.2345 − 0.0431 − 1.6047 − 0.7521 + 1.6487 = 0.9021, but those can't be used: some are negative, and a probability can't be. **Every row has its own total**, because every row answers its own question ("after `a`…", "after `b`…"), and each row's probabilities add up to 100% on their own.
 
 ### Does softmax flip the order?
 
