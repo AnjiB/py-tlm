@@ -13,7 +13,7 @@ Loads the run's three saved models (same vocabulary, same numbers, different val
 1. Right answers (best guess) on the three question sets, and the book loss.
 2. How each RL question moved from fine-tuned to RL (stayed right, fixed, broke, stayed wrong).
 3. The same questions, all three answers.
-4. One question, character by character: the chance each model gives the right answer.
+4. One question, character by character: the probability each model gives the right answer.
 """
 
 import math
@@ -41,7 +41,7 @@ EXPLAIN = "What color is the secret gate?"
 
 @torch.no_grad()
 def char_chances(model, question, right, char_to_id):
-    """The chance the model gives each character of the right answer (+ the blank line),
+    """The probability the model gives each character of the right answer (+ the blank line),
     each one predicted from the question and the right characters before it."""
     start = encode(prompt(question), char_to_id)
     ids = start + encode(right + END, char_to_id)
@@ -110,7 +110,7 @@ def main() -> None:
 
     # ---------- 4. One question, character by character ----------
     print("\n" + "=" * 70)
-    print(f"4. {explain!r}: chance of each right character")
+    print(f"4. {explain!r}: probability of each right character")
     print("=" * 70)
     r = right[explain]
     chars = [repr(c) for c in r] + ["'\\n'", "'\\n'"]
@@ -121,7 +121,7 @@ def main() -> None:
     for m in models:
         logs = [math.log(p) for p, _ in table[m]]
         avg = sum(logs) / len(logs)
-        print(f"{m:12} sum of log(chance) {sum(logs):8.3f} ÷ {len(logs)} = {avg:7.3f}"
+        print(f"{m:12} sum of log(probability) {sum(logs):8.3f} ÷ {len(logs)} = {avg:7.3f}"
               f"   e^{avg:.3f} = {math.exp(avg):.4f}   top pick every time: {all(ok for _, ok in table[m])}")
 
 

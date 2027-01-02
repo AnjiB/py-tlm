@@ -1,6 +1,9 @@
-# docker compose -f vllm/compose.yaml up -d --build     (from the repository folder)
-# docker compose -f vllm/compose.yaml logs -f            wait for "Application startup complete"
-# docker compose -f vllm/compose.yaml down               stop and remove it
+# docker compose -f vllm/compose.yaml up -d --build                     the character model, on port 8010
+# docker compose -f vllm/compose.yaml --profile bpe up -d --build tinygpt-bpe   the BPE model, on port 8011
+# docker compose -f vllm/compose.yaml logs -f                            wait for "Application startup complete"
+# docker compose -f vllm/compose.yaml --profile bpe down                 stop and remove them
+#
+# Each vLLM uses about 2.8 GiB of memory: running both needs about 5.6 GiB in Docker.
 services:
   tinygpt:
     build:
@@ -13,4 +16,18 @@ services:
     ports:
       - "127.0.0.1:8010:8000"                # only this computer can reach it
     shm_size: 1g                             # vLLM needs 160 MB; Docker's default is 64 MB
+    restart: unless-stopped
+
+  tinygpt-bpe:                               # the BPE model (bpe/), same image recipe, another model
+    profiles: [bpe]                          # only started when asked for: --profile bpe
+    build:
+      context: ..
+      dockerfile: vllm/Dockerfile
+      args:
+        MODEL: hf_models/luna-bpe/rl         # or hf_models/luna-bpe/finetuned
+    image: tinygpt-bpe-vllm
+    container_name: tinygpt-bpe
+    ports:
+      - "127.0.0.1:8011:8000"
+    shm_size: 1g
     restart: unless-stopped

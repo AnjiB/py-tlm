@@ -28,7 +28,7 @@ Model: I only know about Luna and the Magic Garden.
 | **Character model** | text → characters → IDs → a GPT that guesses the next character | [`character/`](character/README.md) |
 | 1. Tokenization | four tokenizers compared: characters, words, our own BPE, GPT-2's | [Tokenization](character/Tokenization.md) |
 | 2. Dataset | the book as numbers, train / validation split, batches | step 2 |
-| 3. Bigram | a 75 × 75 table learns "which character follows which" (and [the same at 10 × 10, every number by hand](character/Bigram-10x10.md)) | step 3 |
+| 3. Bigram | a 75 × 75 table learns "which character follows which" (and [the same at 10 × 10, every number by hand](character/Bigram-10x10.md); then [the same with two tables, a vector per letter and an output layer](character/Embedding-10x10.md); then [attention in plain words: the cat and "it"](character/Attention-in-words.md)) | step 3 |
 | 4. Attention | look back at the whole chunk before guessing | step 4 |
 | 5. **Pretraining** | the tiny GPT: 4 blocks, 4 heads, layer norm, dropout; reads *Alice* + *Luna* | step 5 |
 | 6. **Fine-tuning (SFT)** | teach it the question → answer format; answer-only loss | step 6 |
@@ -76,9 +76,9 @@ Each script prints what it does, part by part, with real numbers. Steps 1–4 (`
 
 ## 5. The character model, in detail
 
-**[character/README.md](character/README.md)**: steps 1 to 7, each with the algorithm, the script, its real output, and every calculation: how text becomes IDs, how the loss is calculated (softmax → log(chance) → average), how one nudge changes the weights (gradients, AdamW), what attention and layer norm do, why fine-tuning uses an answer-only loss, and how RL's advantage works.
+**[character/README.md](character/README.md)**: steps 1 to 7, each with the algorithm, the script, its real output, and every calculation: how text becomes IDs, how the loss is calculated (softmax → log(probability) → average), how one nudge changes the weights (gradients, AdamW), what attention and layer norm do, why fine-tuning uses an answer-only loss, and how RL's advantage works.
 
-Start with **[the bigram at 10 × 10](character/Bigram-10x10.md)**: the whole model shrunk to 10 letters, so every table fits on screen: random grid → quiz questions → softmax → loss → one nudge by hand → 5,000 nudges.
+Start with **[the bigram at 10 × 10](character/Bigram-10x10.md)**: the whole model shrunk to 10 letters, so every table fits on screen: random grid → quiz questions → softmax → loss → one nudge by hand → 5,000 nudges. Then **[two tables at 10 × 10](character/Embedding-10x10.md)**: the same example with a vector for each letter and an output layer of 10 rows, the step from the bigram to attention. Then **[attention in plain words](character/Attention-in-words.md)**: "the cat sat on the mat and it ___", how "it" looks back to "cat" with a question (query), labels (keys) and messages (values).
 
 ## 6. The BPE model
 

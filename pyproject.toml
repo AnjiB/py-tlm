@@ -20,4 +20,4 @@ module-name = "common"
 module-root = ""
 
 [tool.ruff]
-src = [".", "character", "vllm"]   # so the step scripts count as our own code when sorting imports
+src = [".", "character", "vllm", "bpe"]   # so the step scripts count as our own code when sorting imports

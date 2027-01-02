@@ -21,7 +21,7 @@ This is the main path of the project: a tiny language model that reads and write
 | 7. RL | the model writes answers, gets 1 point if right, and is nudged toward what scored | [`step7_rl.py`](step7_rl.py), [`step7_compare.py`](step7_compare.py) | 52/98 → 72/98 RL questions, held-back unchanged (24 → 23) |
 | 8. Serving | the same model rewritten as GPT-2, served by vLLM behind the OpenAI chat API: [vllm/README.md](../vllm/README.md) | [`vllm/export_hf.py`](../vllm/export_hf.py), [`vllm/client.py`](../vllm/client.py) | vLLM = our own answers on 343/343 questions (128-character model) |
 
-**New here? Start with [the bigram at 10 × 10](Bigram-10x10.md).** It is Step 3's model shrunk to 10 letters (`a` to `j`) and a 31-letter text, so every table and every calculation fits on screen: the random grid, the quiz questions, softmax, the loss, one nudge worked out by hand (gradients and AdamW), and then 5,000 nudges. Everything after it is the same idea, made bigger.
+**New here? Start with [the bigram at 10 × 10](Bigram-10x10.md).** It is Step 3's model shrunk to 10 letters (`a` to `j`) and a 31-letter text, so every table and every calculation fits on screen: the random grid, the quiz questions, softmax, the loss, one nudge worked out by hand (gradients and AdamW), and then 5,000 nudges. Everything after it is the same idea, made bigger. Then **[two tables at 10 × 10](Embedding-10x10.md)**: the same example with a vector (embedding) table and an output layer instead of one grid, the bridge to Step 4.
 
 **Where it ends up** ([7.4](#74-results-pretraining-vs-fine-tuning-vs-rl-side-by-side)): the same 58,134-number model after each stage, on the same Luna questions:
 
@@ -294,11 +294,11 @@ Row `h`, column `e` = 3: the pair "`h` then `e`" appears 3 times in the token li
 |---|---|---|---|
 | Token list | the book as tokens, in order | 19 items | 144,599 items |
 | Vocabulary | each unique token once, with its ID | 7 | 75 |
-| Bigram grid | one cell per (current, next) pair: a count or chance | 7 × 7 = 49 | 75 × 75 = 5,625 |
+| Bigram grid | one cell per (current, next) pair: a count or probability (chance) | 7 × 7 = 49 | 75 × 75 = 5,625 |
 
 The **vocabulary** sets the grid's **size**; the **token list** fills in its **numbers**.
 
-**Only in the bigram.** The vocab × vocab grid is special to the bigram model. In step 4 and in GPT, the vocabulary decides only the two **edges**: the embedding (vocab × d, one row of numbers per token) and the output (one chance per token in the vocabulary). The attention layers in the middle don't depend on it. One thing is true for every language model: the output is always one chance per vocabulary token. (A counted trigram, 2 tokens back, would need 75 × 75 × 75 ≈ 422,000 cells: tables grow fast, which is one reason later models learn instead of count.)
+**Only in the bigram.** The vocab × vocab grid is special to the bigram model. In step 4 and in GPT, the vocabulary decides only the two **edges**: the embedding (vocab × d, one row of numbers per token) and the output (one probability per token in the vocabulary). The attention layers in the middle don't depend on it. One thing is true for every language model: the output is always one probability per vocabulary token. (A counted trigram, 2 tokens back, would need 75 × 75 × 75 ≈ 422,000 cells: tables grow fast, which is one reason later models learn instead of count.)
 
 A small piece of the real table, counted from Alice:
 
@@ -309,7 +309,7 @@ A small piece of the real table, counted from Alice:
 | **`q`** | 0 | 0 | 0 | 0 | 0 | **128** | 0 |
 | **`.`** | 0 | 0 | 0 | 0 | 0 | 0 | 333 |
 
-Row `t`, column `h` = 3,239: "`t` followed by `h`" (**th**e, wi**th**) appears 3,239 times. As chances (each cell ÷ its row's total):
+Row `t`, column `h` = 3,239: "`t` followed by `h`" (**th**e, wi**th**) appears 3,239 times. As probabilities (each cell ÷ its row's total):
 
 | After | Top next characters |
 |---|---|
@@ -334,7 +334,7 @@ Row `t`, column `h` = 3,239: "`t` followed by `h`" (**th**e, wi**th**) appears 3
 
 2. **Divide each cell by the row total**, then × 100:
 
-   | After `t` | Count | ÷ row total | = chance |
+   | After `t` | Count | ÷ row total | = probability |
    |---|---|---|---|
    | `h` | 3,239 | 3,239 ÷ 10,345 | 0.313 → **31%** |
    | space | 2,555 | 2,555 ÷ 10,345 | 0.247 → **25%** |
@@ -343,13 +343,13 @@ Row `t`, column `h` = 3,239: "`t` followed by `h`" (**th**e, wi**th**) appears 3
 
 The same for the other rows:
 
-| Row | Row total | Top cell | Chance |
+| Row | Row total | Top cell | Probability |
 |---|---|---|---|
 | `h` | 7,176 | `e` 3,739 | 3,739 ÷ 7,176 = 0.521 → **52%** |
 | `q` | 129 | `u` 128 | 128 ÷ 129 = 0.992 → **99%** (the other 1 is `q.`) |
 | `.` | 999 | new line 445 | 445 ÷ 999 = 0.445 → **45%** |
 
-A row's chances always add up to **100%**: something always comes next. That's what makes each row a "bag of marbles": row `t` is a bag of 10,345 marbles, 3,239 of them `h`.
+A row's probabilities always add up to **100%**: something always comes next. That's what makes each row a "bag of marbles": row `t` is a bag of 10,345 marbles, 3,239 of them `h`.
 
 Only **1,228** of the 5,625 cells are ever used in Alice. The rest are 0: pairs like `qz` or `hh` simply aren't English.
 
@@ -358,30 +358,30 @@ Only **1,228** of the 5,625 cells are ever used in Alice. The rest are 0: pairs 
 | Version | Each cell holds |
 |---|---|
 | **Counted** (by hand, above) | a **count**: how often the pair appears |
-| **Learned** (what `step3_bigram.py` trains) | a **score**: any number, positive or negative (e.g. 2.0, −1.3) |
+| **Learned** (what `step3_bigram.py` trains) | a **logit (score)**: any number, positive or negative (e.g. 2.0, −1.3) |
 
-In neither version is a cell a percentage. Percentages are worked out from a **whole row** when needed: counts are divided by the row total. Scores go through **softmax**, which is "make positive, then divide by the total":
+In neither version is a cell a percentage. Percentages are worked out from a **whole row** when needed: counts are divided by the row total. Logits go through **softmax**, which is "make positive, then divide by the total":
 
-| Next char | Score in the cell | `e^score` (`math.exp`) | ÷ row total 11.58 | Chance |
+| Next char | Logit in the cell | `e^logit` (`math.exp`) | ÷ row total 11.58 | Probability |
 |---|---|---|---|---|
 | `e` | 2.0 | 7.39 | 7.39 ÷ 11.58 | 63.8% |
 | `a` | 1.0 | 2.72 | 2.72 ÷ 11.58 | 23.5% |
 | `i` | 0.1 | 1.11 | 1.11 ÷ 11.58 | 9.5% |
 | `o` | −1.0 | 0.37 | 0.37 ÷ 11.58 | 3.2% |
 
-(An imaginary 4-column row; real rows have 75.) The scores are free numbers because training can nudge them up or down without having to keep each row at 100%. At the start the scores are random (see "Before training" below), so the guesses are random too: the starting loss is 4.656, a bit worse than fair guessing (4.32). Training pushes real pairs (`t→h`, `q→u`) up and impossible ones down.
+(An imaginary 4-column row; real rows have 75.) The logits are free numbers because training can nudge them up or down without having to keep each row at 100%. At the start the logits are random (see "Before training" below), so the guesses are random too: the starting loss is 4.656, a bit worse than fair guessing (4.32). Training pushes real pairs (`t→h`, `q→u`) up and impossible ones down.
 
 ```
-cell  = a score (any number)                    ← what the model stores
-row   → softmax → 75 chances, adding to 100%    ← what it uses to guess
-chance of the right answer → −log → loss        ← how we score the guess
+cell  = a logit (any number)                    ← what the model stores
+row   → softmax → 75 probabilities, adding to 100%    ← what it uses to guess
+probability of the right answer → −log → loss        ← how we score the guess
 ```
 
 In PyTorch the table is `nn.Embedding(vocab_size, vocab_size)`. The `long` IDs from step 2 are used as **row numbers** ("ID 62 = `t` → look at row 62"), which is why IDs must be whole numbers.
 
 #### Before training: what's in the cells? Random numbers.
 
-**Row = the character you just read. Column = a possible next character. Cell = the score for "this column comes next after this row".** Row 62 is `t`, column 50 is `h`, so cell (62, 50) is the score for "after `t` comes `h`".
+**Row = the character you just read. Column = a possible next character. Cell = the logit for "this column comes next after this row".** Row 62 is `t`, column 50 is `h`, so cell (62, 50) is the logit for "after `t` comes `h`".
 
 **Before training, every one of the 75 × 75 = 5,625 cells is a random number.** `nn.Embedding(75, 75)` fills them with `torch.randn`: random numbers from a bell curve around 0 (most between −1 and 1, a few out to about ±3.8). They mean nothing yet. `torch.manual_seed(42)` makes it the *same* random numbers on every run, so results can be repeated.
 
@@ -403,9 +403,9 @@ All 5,625 together: average 0.003, spread 1.007, smallest −3.833, largest 3.44
 | 1 and 2 | 788 | 788 ÷ 5,625 = 14.0% |
 | above 2 | 129 | 129 ÷ 5,625 = 2.3% |
 
-**Row `t` before and after training, and what plain counting says** (real numbers; the chance is e^score ÷ the row's total of e^score over all 75 columns):
+**Row `t` before and after training, and what plain counting says** (real numbers; the probability is e^logit ÷ the row's total of e^logit over all 75 columns):
 
-| After `t` comes | Score before | Chance before | Score after 10,000 rounds | Chance after | Counted in the book |
+| After `t` comes | Logit before | Probability before | Logit after 10,000 rounds | Probability after | Counted in the book |
 |---|---|---|---|---|---|
 | `h` | −1.382 | e^−1.382 ÷ 134.067 = 0.2512 ÷ 134.067 = 0.0019 | 2.561 | 12.9541 ÷ 44.344 = **0.2921** | 2,877 ÷ 9,284 = 0.3099 |
 | `␣` | 0.438 | 1.5489 ÷ 134.067 = 0.0116 | 2.370 | 10.6999 ÷ 44.344 = **0.2413** | 2,331 ÷ 9,284 = 0.2511 |
@@ -425,12 +425,12 @@ In his "Let's build GPT" video, Andrej Karpathy writes the bigram model as a cla
 
 | Karpathy | Ours | What it does |
 |---|---|---|
-| `self.token_embedding_table = nn.Embedding(vocab_size, vocab_size)` | `table = nn.Embedding(vocab_size, vocab_size)` | the 75 × 75 table of random scores: one row per character |
-| `logits = self.token_embedding_table(idx)` | `scores = table(x)` | look up one row (75 scores) for every input character |
+| `self.token_embedding_table = nn.Embedding(vocab_size, vocab_size)` | `table = nn.Embedding(vocab_size, vocab_size)` | the 75 × 75 table of random logits: one row per character |
+| `logits = self.token_embedding_table(idx)` | `scores = table(x)` | look up one row (75 logits) for every input character |
 | `logits = logits.view(B*T, C)` | `scores.view(-1, vocab_size)` | lay all questions out as one long list |
-| `loss = F.cross_entropy(logits, targets)` | `F.cross_entropy(..., y.view(-1))` | softmax + −log(chance of the right answer), averaged |
+| `loss = F.cross_entropy(logits, targets)` | `F.cross_entropy(..., y.view(-1))` | softmax + −log(probability of the right answer), averaged |
 
-`logits` is the usual ML word for these scores: raw scores before softmax.
+`logits` is the usual ML word for these numbers (plain name: scores): the raw numbers before softmax.
 
 **With his sizes: B = 4 chunks, T = 8 characters, C = 75 (our vocabulary).** Real numbers, Alice, random starting table:
 
@@ -443,21 +443,21 @@ row 2: x [1, 43, 56, 46, 0, 60, 43, 44]  ␣and⏎rab     y [43, 56, 46, 0, 60, 
 row 3: x [60, 43, 56, 1, 57, 48, 48, 0]  ran␣off⏎     y [43, 56, 1, 57, 48, 48, 0, 43]  an␣off⏎a
 ```
 
-**2. The lookup: `logits = table(xb)` → shape (4, 8, 75).** Every one of the 32 IDs is replaced by its row of 75 scores. For example, `xb[0,0]` = 36 = `W`, so `logits[0,0]` is row 36 of the table:
+**2. The lookup: `logits = table(xb)` → shape (4, 8, 75).** Every one of the 32 IDs is replaced by its row of 75 logits. For example, `xb[0,0]` = 36 = `W`, so `logits[0,0]` is row 36 of the table:
 
 ```
-row 36, first 5 of 75 scores:  [-0.318, -0.377, 2.26, -0.331, -0.719]   (= logits[0,0,:5])
+row 36, first 5 of 75 logits:  [-0.318, -0.377, 2.26, -0.331, -0.719]   (= logits[0,0,:5])
 ```
 
-So (B, T, C) = (4 chunks, 8 characters, 75 scores per character).
+So (B, T, C) = (4 chunks, 8 characters, 75 logits per character).
 
-**3. Flatten: `view(B*T, C)` → (4 × 8, 75) = (32, 75).** Same numbers, just as 32 rows (one per question) instead of 4 × 8. `cross_entropy` wants it that way: one row of scores per question, and one right answer per question. So the answers must be flattened too: `targets.view(B*T)` → 32 answers.
+**3. Flatten: `view(B*T, C)` → (4 × 8, 75) = (32, 75).** Same numbers, just as 32 rows (one per question) instead of 4 × 8. `cross_entropy` wants it that way: one row of logits per question, and one right answer per question. So the answers must be flattened too: `targets.view(B*T)` → 32 answers.
 
 (In the picture from the video, `targets` is not flattened yet. Running it gives a real error: `Expected input batch_size (32) to match target batch_size (4)`. Karpathy fixes it a moment later in the video with `targets = targets.view(B*T)`; ours has `y.view(-1)`.)
 
-**4. The loss, question by question:** softmax on the row, take the chance of the right answer, −log:
+**4. The loss, question by question:** softmax on the row, take the probability of the right answer, −log:
 
-| Question | After | Right answer | Its score | Gap = score − top score | e^gap | Total of e^gap (75 columns) | Chance = e^gap ÷ total | −log(chance) |
+| Question | After | Right answer | Its logit | Gap = logit − top logit | e^gap | Total of e^gap (75 columns) | Probability = e^gap ÷ total | −log(probability) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | W | h (ID 50) | −0.470 | −0.470 − 2.297 = −2.767 | 0.0628 | 13.5134 | 0.0628 ÷ 13.5134 = 0.0047 | −log(0.0047) = **5.371** |
 | 2 | h | y (ID 67) | −1.131 | −1.131 − 2.150 = −3.281 | 0.0376 | 14.9901 | 0.0376 ÷ 14.9901 = 0.0025 | −log(0.0025) = **5.988** |
@@ -468,7 +468,7 @@ All 32: 5.371, 5.988, 5.089, 4.762, 4.763, 6.280, 4.493, 4.390, 5.632, 4.134, 4.
 
 Sum = 158.123. Average = 158.123 ÷ 32 = **4.941**, exactly what `F.cross_entropy` returns.
 
-For comparison: a model that gives every character the same chance (1/75) would have loss −log(1/75) = 4.317. The random table is a bit worse than that (4.941), because its random scores are confidently wrong. Training (Step 3, part 3) brings it down to 2.41.
+For comparison: a model that gives every character the same probability (1/75) would have loss −log(1/75) = 4.317. The random table is a bit worse than that (4.941), because its random logits are confidently wrong. Training (Step 3, part 3) brings it down to 2.41.
 
 ### Writing text: pulling marbles from bags
 
@@ -491,22 +491,22 @@ For one character back, counting is easy. But better models look further back: 8
 ### How it learns: the training loop
 
 1. **Start knowing nothing**: the table is random.
-2. **Guess**: for each character in `x`, the model gives a chance for every possible next character ("60% `e`, 20% `a`, …").
+2. **Guess**: for each character in `x`, the model gives a probability for every possible next character ("60% `e`, 20% `a`, …").
 3. **Check**: `y` holds the real next characters.
 4. **Score it**: the **loss** (below).
-5. **Nudge**: PyTorch works out, for every number in the table, which direction lowers the loss, and moves each one a small step that way. The right answer's chance goes up a little, the others go down.
+5. **Nudge**: PyTorch works out, for every number in the table, which direction lowers the loss, and moves each one a small step that way. The right answer's probability goes up a little, the others go down.
 6. **Repeat** thousands of times with random batches.
 
 ### The loss: how surprised the model was
 
-The model's guess is a **forecast**, like a weather forecaster: "70% chance of rain". When the real answer arrives, the only question is: **how much chance did it give the right answer?**
+The model's guess is a **forecast**, like a weather forecaster: "70% probability of rain". When the real answer arrives, the only question is: **how much probability did it give the right answer?**
 
 - Said 90% rain, and it rained → small penalty.
 - Said 1% rain, and it rained → huge penalty (it was very **surprised**).
 
-The penalty for each question (PyTorch's `cross_entropy`, which is `−log(chance)`):
+The penalty for each question (PyTorch's `cross_entropy`, which is `−log(probability)`):
 
-| Chance given to the right answer | Loss |
+| Probability given to the right answer | Loss |
 |---|---|
 | 100% | 0.00 (perfect) |
 | 90% | 0.11 |
@@ -518,7 +518,7 @@ The penalty for each question (PyTorch's `cross_entropy`, which is `−log(chanc
 
 #### Where the loss numbers come from
 
-Each number is **minus the natural logarithm** of the chance: `loss = −log(chance)`. You can check any of them yourself:
+Each number is **minus the natural logarithm** of the probability: `loss = −log(probability)`. You can check any of them yourself:
 
 ```python
 import math
@@ -527,9 +527,9 @@ import math
 -math.log(1/75)     # 4.3175
 ```
 
-What `log` does, in plain words: **it counts halvings.** Every time the chance is cut in half, the loss goes up by the same step, 0.69:
+What `log` does, in plain words: **it counts halvings.** Every time the probability is cut in half, the loss goes up by the same step, 0.69:
 
-| Chance | How many halvings from 100% | Loss |
+| Probability | How many halvings from 100% | Loss |
 |---|---|---|
 | 100% | 0 | 0.00 |
 | 50% | 1 | 0.69 |
@@ -538,15 +538,15 @@ What `log` does, in plain words: **it counts halvings.** Every time the chance i
 
 The minus sign is there because the log of a number below 1 is negative (`math.log(0.5)` is −0.69). Flipping the sign makes the penalty a positive number.
 
-**Why this formula, and not something simpler like `1 − chance`?**
+**Why this formula, and not something simpler like `1 − probability`?**
 
-1. **It punishes confident mistakes hard.** With `1 − chance`, giving the right answer 1% or 0.01% would cost almost the same (0.99 vs 0.9999). With `−log`, it's 4.61 vs **9.21**: being sure of the wrong thing is much worse than being unsure.
-2. **It never stops pushing.** As the chance gets close to 0, the loss grows without limit, so the model always has a reason to stop giving the right answer almost no chance.
-3. **It turns many questions into an average.** The chance of getting *all* of a batch right is the chances multiplied together, and `log` turns multiplying into adding. So the total score is just the sum of each question's loss, and dividing by the count gives the average.
+1. **It punishes confident mistakes hard.** With `1 − probability`, giving the right answer 1% or 0.01% would cost almost the same (0.99 vs 0.9999). With `−log`, it's 4.61 vs **9.21**: being sure of the wrong thing is much worse than being unsure.
+2. **It never stops pushing.** As the probability gets close to 0, the loss grows without limit, so the model always has a reason to stop giving the right answer almost no probability.
+3. **It turns many questions into an average.** The probability of getting *all* of a batch right is the probabilities multiplied together, and `log` turns multiplying into adding. So the total score is just the sum of each question's loss, and dividing by the count gives the average.
 
 **A tiny batch of 3 questions:**
 
-| Question | Chance given to the right answer | Loss |
+| Question | Probability given to the right answer | Loss |
 |---|---|---|
 | 1 | 50% | 0.69 |
 | 2 | 10% | 2.30 |
@@ -615,10 +615,10 @@ attention:  [ ][t][h][e][ ][Q][u][e] → ?   sees all 8
 A real GPT model does **not** have a vocabulary × vocabulary table. It has three stages:
 
 ```
-token ID → [embedding: vocab × d] → [transformer layers] → [output: d × vocab] → chances for every token
+token ID → [embedding: vocab × d] → [transformer layers] → [output: d × vocab] → probabilities for every token
 ```
 
-`d` is a small number (768 in GPT-2 small, 64 in our comparison in [Tokenization](Tokenization.md)). The vocabulary only sets the **edges** (tokens in, chances out); the transformer layers in the middle, where attention happens, are separate. **Model size** = the count of all learnable numbers (**parameters**):
+`d` is a small number (768 in GPT-2 small, 64 in our comparison in [Tokenization](Tokenization.md)). The vocabulary only sets the **edges** (tokens in, probabilities out); the transformer layers in the middle, where attention happens, are separate. **Model size** = the count of all learnable numbers (**parameters**):
 
 | Model | Vocabulary | Parameters |
 |---|---|---|
@@ -644,7 +644,7 @@ Looking up `A`, `l`, `i`, `c` gives a 4 × 4 block: 4 positions × 4 numbers.
 
 **Stage 2: the middle (attention), no vocabulary.** 4 numbers per position go in, 4 come out. Each position mixes in information from **earlier** positions: the row for `c` changes from "just a `c`" (−0.20, 0.33, 0.67, −0.81) to "a `c` after `A-l-i`" (0.62, −0.48, 0.15, 0.90). Its weights have shapes like 4 × 4: they depend on d, not on the vocabulary.
 
-**Stage 3: output layer, d × vocab = 4 × 75.** One **column** per vocabulary token, so the vocabulary sets the number of columns. The last position's 4 numbers become 75 scores, then chances: `e` 96%, `h` 1%, `k` 1%, the other 72 together 2%. The model writes `e`.
+**Stage 3: output layer, d × vocab = 4 × 75.** One **column** per vocabulary token, so the vocabulary sets the number of columns. The last position's 4 numbers become 75 logits, then probabilities: `e` 96%, `h` 1%, `k` 1%, the other 72 together 2%. The model writes `e`.
 
 | Part | Imaginary (d = 4) | Real step 4 (d = 64) | Depends on the vocabulary? |
 |---|---|---|---|
@@ -652,7 +652,7 @@ Looking up `A`, `l`, `i`, `c` gives a 4 × 4 block: 4 positions × 4 numbers.
 | Attention | 4 × 4 shapes | 64 × 64 shapes | no: only on d |
 | Output | 4 × 75 | 64 × 75 = 4,800 | yes: one column per token |
 
-The bigram model is the special case with **no middle**: each row's 75 numbers *are* the next-character chances. That's why it can only look one character back, and what step 4 fixes.
+The bigram model is the special case with **no middle**: each row's 75 numbers *are* the next-character probabilities. That's why it can only look one character back, and what step 4 fixes.
 
 ---
 
@@ -699,19 +699,19 @@ Counted by hand: row = current character, column = next character.
 | **h** | 0 | 0 | 0 | 1 | 0 | 0 |
 | **t** | 1 | 0 | 0 | 0 | 1 | 0 |
 
-The **learned** model has the same 6 × 6 shape (36 numbers), but its cells hold **scores** (any number), not counts. Before training, row `t` is random:
+The **learned** model has the same 6 × 6 shape (36 numbers), but its cells hold **logits** (any number), not counts. Before training, row `t` is random:
 
 ```
 row t, before training:   ␣ −1.47   a −1.59   c 1.20   e 0.08   h −1.20   t −0.00
 ```
 
-#### Where the scores come from: 500 small nudges
+#### Where the logits come from: 500 small nudges
 
-Nobody calculates the scores from the text: they are **where training ended up**. They start random. Row `t` before training gives the right answers (`h`, `␣`) only 4.9% and 3.7%, and `c` 54.2%.
+Nobody calculates the logits from the text: they are **where training ended up**. They start random. Row `t` before training gives the right answers (`h`, `␣`) only 4.9% and 3.7%, and `c` 54.2%.
 
-Row `t` is used by question 1 (`t`→`h`) and question 7 (`t`→`␣`). Each round, every score is nudged: **right answers up** (`␣`, `h`), **wrong ones down** (`a`, `c`, `e`, `t`), harder the more wrong the chance was. The training method (Adam) moves each score about 0.1 per round at the start: after round 1, `␣` went −1.47 → −1.37 and `c` went 1.20 → 1.10.
+Row `t` is used by question 1 (`t`→`h`) and question 7 (`t`→`␣`). Each round, every logit is nudged: **right answers up** (`␣`, `h`), **wrong ones down** (`a`, `c`, `e`, `t`), harder the more wrong the probability was. The training method (Adam) moves each logit about 0.1 per round at the start: after round 1, `␣` went −1.47 → −1.37 and `c` went 1.20 → 1.10.
 
-| Round | Score `␣` | Score `h` | Score `c` | Chance `␣` | Chance `h` | Loss |
+| Round | Logit `␣` | Logit `h` | Logit `c` | Probability `␣` | Probability `h` | Loss |
 |---|---|---|---|---|---|---|
 | 0 | −1.47 | −1.20 | 1.20 | 3.7% | 4.9% | 2.149 |
 | 1 | −1.37 | −1.10 | 1.10 | 4.5% | 5.9% | 1.989 |
@@ -722,7 +722,7 @@ Row `t` is used by question 1 (`t`→`h`) and question 7 (`t`→`␣`). Each rou
 | 200 | 2.40 | 2.40 | −2.55 | 49.7% | 49.7% | 0.313 |
 | 500 | 3.04 | 3.04 | −3.19 | 49.9% | 49.9% | 0.309 |
 
-`␣` and `h` end up equal because each followed `t` exactly once. The value 3.04 itself isn't special: with more rounds the right answers keep creeping up and the wrong ones down. Only the **gaps** between scores decide the chances.
+`␣` and `h` end up equal because each followed `t` exactly once. The value 3.04 itself isn't special: with more rounds the right answers keep creeping up and the wrong ones down. Only the **gaps** between logits decide the probabilities.
 
 **The "Loss" column is for all 9 questions**, not only row `t` (which answers just questions 1 and 7). Round 0: the 9 penalties (3.02, 2.51, 1.75, 2.11, 0.94, 1.36, 3.29, 3.01, 1.36) add up to 19.35, and 19.35 ÷ 9 ≈ **2.15** (2.149 before rounding the penalties).
 
@@ -731,10 +731,10 @@ Row `t` is used by question 1 (`t`→`h`) and question 7 (`t`→`␣`). Each rou
 ```python
 for step in range(500):
     scores = model(x)                      # 1. guess
-    loss = F.cross_entropy(scores, y)      # 2. score: average −log(chance), every round
+    loss = F.cross_entropy(scores, y)      # 2. the loss: average −log(probability), every round
     optimizer.zero_grad()                  #    clear last round's nudge directions
-    loss.backward()                        # 3a. which way should each score move to lower the loss?
-    optimizer.step()                       # 3b. move every score a little that way
+    loss.backward()                        # 3a. which way should each logit move to lower the loss?
+    optimizer.step()                       # 3b. move every logit a little that way
 ```
 
 **When to stop? 500 was just a round number.** In practice, watch the loss:
@@ -754,13 +754,13 @@ After about 50 rounds it's nearly flat (the floor here is 0.308, set by the 4 tr
 
 `the cat at` is too small to have an exam part. On Alice, `step3_bigram.py` prints both losses (see "Step 3 on Alice" below). Each round there uses a random batch, so the loss jumps a little; the printed numbers are averaged over 200 batches.
 
-**`e^score`:** `e` is a fixed number, 2.718. `e^3.04` = 2.718 to the power 3.04 = 20.91 (`math.exp(3.04)`). `e^0` = 1. `e^−5.98` = 1 ÷ 2.718^5.98 = 0.0025: tiny, but still positive. Big scores become much bigger, so the favourites stand out.
+**`e^logit`:** `e` is a fixed number, 2.718. `e^3.04` = 2.718 to the power 3.04 = 20.91 (`math.exp(3.04)`). `e^0` = 1. `e^−5.98` = 1 ÷ 2.718^5.98 = 0.0025: tiny, but still positive. Big logits become much bigger, so the favourites stand out.
 
-#### 1b. Scores → chances: "make positive", then divide (softmax)
+#### 1b. Logits → probabilities: "make positive", then divide (softmax)
 
-After training, row `t` holds these scores. Turning them into chances takes two steps:
+After training, row `t` holds these logits. Turning them into probabilities takes two steps:
 
-| Next | Score | Step 1: make positive, `e^score` | Step 2: ÷ total (41.90) | Chance |
+| Next | Logit | Step 1: make positive, `e^logit` | Step 2: ÷ total (41.90) | Probability |
 |---|---|---|---|---|
 | ␣ | 3.04 | 20.91 | 20.91 ÷ 41.90 | **49.9%** |
 | a | −5.98 | 0.003 | | 0.0% |
@@ -769,7 +769,7 @@ After training, row `t` holds these scores. Turning them into chances takes two 
 | h | 3.04 | 20.92 | 20.92 ÷ 41.90 | **49.9%** |
 | t | −4.40 | 0.012 | | 0.0% |
 
-- **Make positive** (`e^score`, `math.exp`): a score can be negative, but a chance can't. `e^score` turns any number into a positive one, and a big score becomes a *much* bigger result, so the favourite stands out. A very negative score becomes almost 0.
+- **Make positive** (`e^logit`, `math.exp`): a logit can be negative, but a probability can't. `e^logit` turns any number into a positive one, and a big logit becomes a *much* bigger result, so the favourite stands out. A very negative logit becomes almost 0.
 - **Divide by the total**: now the row adds up to 100%.
 - Together these two steps are **softmax**.
 
@@ -777,9 +777,9 @@ The bigram learned exactly what the counts say: after `t`, `␣` and `h` are 50/
 
 #### 1c. The loss: how surprised was it?
 
-For each question: take the chance it gave the **right** answer, and the penalty is `−log(chance)`.
+For each question: take the probability it gave the **right** answer, and the penalty is `−log(probability)`.
 
-| # | Read | Answer | Before training: chance → loss | After training: chance → loss |
+| # | Read | Answer | Before training: probability → loss | After training: probability → loss |
 |---|---|---|---|---|
 | 1 | `t` | `h` | 4.9% → 3.02 | 49.9% → **0.69** |
 | 2 | `h` | `e` | 8.1% → 2.51 | 99.8% → 0.00 |
@@ -800,7 +800,7 @@ Three stages instead of one table. **366** numbers in total, against the bigram'
 
 #### 2a. Embeddings: each character becomes 8 numbers
 
-The **embedding table** has one row per vocabulary character (6 rows) and **d = 8** columns. Think of each row as the character's "ID card": 8 numbers that describe it. They start random, and training adjusts them. After training:
+The **embedding table** has one row per vocabulary character (6 rows) and **d = 8** columns. Each row is the character's **token embedding**: a **vector**, which simply means a list of numbers, here 8 numbers that describe the character. They start random, and training adjusts them. After training:
 
 | Char | n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 |
 |---|---|---|---|---|---|---|---|---|
@@ -828,14 +828,14 @@ What it learned to look at for the two tricky `t`/`␣` cases, after training:
 
 For question 7, the bigram saw only `t`. The attention model also saw an `e` earlier in the text, which tells this `t` apart from the very first one. That's the whole point of attention: **use earlier characters to decide**.
 
-#### 2c. Output layer: 8 numbers → 6 scores → chances
+#### 2c. Output layer: 8 numbers → 6 logits → probabilities
 
-The output layer turns each position's 8 numbers into **one score per vocabulary character** (6 scores), then softmax turns them into chances, exactly as in 1b. For question 7 (`the␣cat` → ?):
+The output layer turns each position's 8 numbers into **one logit per vocabulary character** (6 logits), then softmax turns them into probabilities, exactly as in 1b. For question 7 (`the␣cat` → ?):
 
 | Next | ␣ | a | c | e | h | t |
 |---|---|---|---|---|---|---|
-| Score | **14.28** | −3.77 | −5.97 | −6.08 | −3.30 | 1.41 |
-| Chance | **100%** | 0% | 0% | 0% | 0% | 0% |
+| Logit | **14.28** | −3.77 | −5.97 | −6.08 | −3.30 | 1.41 |
+| Probability | **100%** | 0% | 0% | 0% | 0% | 0% |
 
 #### 2d. Loss
 
@@ -852,17 +852,17 @@ Blind guessing among 6 characters would be `−log(1/6)` = 1.79. Both models sta
 
 | Idea | In plain words |
 |---|---|
-| **Embedding** | Look up each character's row of d numbers, its "ID card" (6 × 8 here, 75 × 64 for Alice). |
+| **Embedding** | Look up each character's row of d numbers, its token embedding (6 × 8 here, 75 × 64 for Alice). |
 | **Attention** | At each position, decide how much to look at each earlier character, then mix their information in. |
-| **Make positive (`e^score`)** | Turn any score, even a negative one, into a positive number; big scores grow much bigger. |
-| **Softmax** | Make positive, then divide by the total: scores become chances that add up to 100%. |
-| **Loss** | `−log(chance given to the right answer)`, averaged over all questions: 0 = perfect, higher = more surprised. |
+| **Make positive (`e^logit`)** | Turn any logit, even a negative one, into a positive number; big logits grow much bigger. |
+| **Softmax** | Make positive, then divide by the total: logits become probabilities that add up to 100%. |
+| **Loss** | `−log(probability given to the right answer)`, averaged over all questions: 0 = perfect, higher = more surprised. |
 
 ```
-BIGRAM:  character → its row in the 6×6 table (scores) → softmax → chances → loss
+BIGRAM:  character → its row in the 6×6 table (logits) → softmax → probabilities → loss
 GPT:     character → embedding (8 numbers) + position stamp
                    → attention (mix in earlier characters)
-                   → output layer (6 scores) → softmax → chances → loss
+                   → output layer (6 logits) → softmax → probabilities → loss
 ```
 
 ---
@@ -875,7 +875,7 @@ Script: [`step3_bigram.py`](step3_bigram.py). All outputs below are from `uv run
 
 | Step | What happens | Result |
 |---|---|---|
-| 1. Create the table | 75 × 75 random scores | after `t`, `h` gets only 0.19% |
+| 1. Create the table | 75 × 75 random logits | after `t`, `h` gets only 0.19% |
 | 2. One round | guess → loss → nudge | `h`: 0.19% → 0.53%, loss 6.28 → 5.24 |
 | 3. Training | 10,000 rounds × 256 questions | loss 4.66 → **2.41** |
 | 4. Look inside | trained vs. counted | `t→h` 29% (counted 31%), `q→u` 99% |
@@ -883,32 +883,32 @@ Script: [`step3_bigram.py`](step3_bigram.py). All outputs below are from `uv run
 
 ### 1. Create the table
 
-**What:** a 75 × 75 table, one row per current character, one column per next character, every cell a **random score**. **Why random:** the model knows nothing yet. Training needs starting numbers to adjust, and random gives no character a head start. **How:** `nn.Embedding(75, 75)`.
+**What:** a 75 × 75 table, one row per current character, one column per next character, every cell a **random logit**. **Why random:** the model knows nothing yet. Training needs starting numbers to adjust, and random gives no character a head start. **How:** `nn.Embedding(75, 75)`.
 
 ```
 Row 't' before training (4 of its columns):
-  next w      score  3.131   chance 17.08%
-  next e      score  1.432   chance  3.12%
-  next space  score  0.438   chance  1.16%
-  next h      score -1.382   chance  0.19%
+  next w      logit  3.131   probability 17.08%
+  next e      logit  1.432   probability  3.12%
+  next space  logit  0.438   probability  1.16%
+  next h      logit -1.382   probability  0.19%
   The random favourite after 't' is 'w' (17.1%).
 Fair guessing would give every character 1/75 = 1.33%.
 ```
 
-**How the chance is worked out** (softmax, for `e`): make all 75 scores positive with `e^score` (`math.exp`): `e^1.432` = 4.19. Add up all 75 positive numbers: 134.07. Divide: 4.19 ÷ 134.07 = **3.12%**. All 75 chances add up to 100%.
+**How the probability is worked out** (softmax, for `e`): make all 75 logits positive with `e^logit` (`math.exp`): `e^1.432` = 4.19. Add up all 75 positive numbers: 134.07. Divide: 4.19 ÷ 134.07 = **3.12%**. All 75 probabilities add up to 100%.
 
-**The table stores only scores.** The chances are worked out fresh, from the current scores, every time they're needed, and then thrown away.
+**The table stores only logits.** The probabilities are worked out fresh, from the current logits, every time they're needed, and then thrown away.
 
 ### 2. One training round, shown slowly
 
 One real question from Alice: **after `t` comes `h`** ("**th**e"). The question (from `x`) picks the **row**, the answer (from `y`) picks the **column** that counts as right.
 
-- **A. Guess:** row `t` → softmax → chance of `h` = 0.19%.
+- **A. Guess:** row `t` → softmax → probability of `h` = 0.19%.
 - **B. Loss:** `−log(0.0019)` = **6.28** (very surprised).
-- **C. Nudge**, using the chances: the right answer goes **up by (1 − its chance)**, every other character goes **down by its own chance**.
-- **D. Save:** the new scores replace the old ones in the table.
+- **C. Nudge**, using the probabilities: the right answer goes **up by (1 − its probability)**, every other character goes **down by its own probability**.
+- **D. Save:** the new logits replace the old ones in the table.
 
-| Next char | Old score | Old `e^score` | Old chance (÷ 134.07) | Nudge | New score | New `e^score` | New chance (÷ 128.22) |
+| Next char | Old logit | Old `e^logit` | Old probability (÷ 134.07) | Nudge | New logit | New `e^logit` | New probability (÷ 128.22) |
 |---|---|---|---|---|---|---|---|
 | `w` | 3.131 | 22.900 | 17.08% | − 0.171 | 2.960 | 19.305 | 15.06% |
 | `e` | 1.432 | 4.189 | 3.12% | − 0.031 | 1.401 | 4.060 | 3.17% |
@@ -919,7 +919,7 @@ One real question from Alice: **after `t` comes `h`** ("**th**e"). The question 
 
 Loss: 6.28 → **5.24**. The script does this on a copy of the table, so it doesn't affect the real training.
 
-**`e` was pushed down but its chance went up** (3.12% → 3.17%): its own number shrank a little (−3%), but the total shrank more (−4%, mostly because `w` fell hard). A chance is a **share of the total**, so all the chances affect each other.
+**`e` was pushed down but its probability went up** (3.12% → 3.17%): its own number shrank a little (−3%), but the total shrank more (−4%, mostly because `w` fell hard). A probability is a **share of the total**, so all the probabilities affect each other.
 
 **In a real batch** there are many questions at once. Chunk 0 of a batch, `x` = `'Why, the'`, `y` = `'hy, they'`, gives 8 questions (`W→h`, `h→y`, `y→,`, `,→␣`, `␣→t`, `t→h`, `h→e`, `e→y`). Each one nudges **its own row**. If two questions use the same row (here `h→y` and `h→e`), their nudges are added together. Rows no question uses aren't touched that round.
 
@@ -927,7 +927,7 @@ Loss: 6.28 → **5.24**. The script does this on a copy of the table, so it does
 
 ```
 1. get_batch  → 32 chunks × 8 characters = 256 new random questions + answers
-2. guess      → each question looks up its row → softmax → chance of its answer
+2. guess      → each question looks up its row → softmax → probability of its answer
 3. loss       → average of the 256 penalties
 4. nudge      → loss.backward() works out the nudges, optimizer.step() applies them
 ```
@@ -988,11 +988,11 @@ After '.':
 
 - `t→h` went from 0.19% (random) to **29.2%**; the random favourite `w` dropped from 17.1% to 0.8%.
 - Nobody told it "q is followed by u": it learned that from questions alone.
-- The trained **scores** are now spread far apart: likely pairs are big positive (`q→u` 3.81, `h→e` 3.09), impossible ones far negative (`t→M` −11.36; e^−11 ≈ 0.00002, practically 0%).
+- The trained **logits** are now spread far apart: likely pairs are big positive (`q→u` 3.81, `h→e` 3.09), impossible ones far negative (`t→M` −11.36; e^−11 ≈ 0.00002, practically 0%).
 
 ### 5. Writing: pull a marble from each row's bag
 
-**Training vs. writing.** In training, the model never picks anything: we know the right answer from `y` and only check its chance. In writing there is no right answer, so the model **chooses**, by drawing.
+**Training vs. writing.** In training, the model never picks anything: we know the right answer from `y` and only check its probability. In writing there is no right answer, so the model **chooses**, by drawing.
 
 **The bag of marbles.** Each row is a bag. After `\n`, the bag of 100 marbles holds 25 `\n`, 17 `“`, 7 `t`, 2 `h`, and 49 of other characters. Pull one marble, write it down, and go to **that** character's bag. `\n` is the single most likely, but 75 of the 100 marbles say something else, so most of the time you won't get it, like holding 25 of 100 raffle tickets. Checked: 1,000 picks after `\n` gave `\n` 256 times, `“` 181, `t` 79, `h` 23. In PyTorch: `torch.multinomial(chances, 1)`.
 
@@ -1000,7 +1000,7 @@ After '.':
 
 The first 8 picks of the real run:
 
-| Step | Current | Its top 3 chances | Picked (its chance) |
+| Step | Current | Its top 3 probabilities | Picked (its probability) |
 |---|---|---|---|
 | 1 | `\n` | `\n` 25.1%, `“` 17.4%, `t` 6.7% | `h` (2.4%) |
 | 2 | `h` | `e` 48.5%, `a` 14.2%, `i` 11.2% | `o` (8.9%) |
@@ -1052,30 +1052,74 @@ On a 2,914-character story (46 unique characters), the same script shows what me
 
 After about 2,000 rounds, the training loss keeps falling but the validation loss **rises**: the table is fitting the quirks of the 2,622 training characters, which don't hold in the 292 exam characters. On a text that short, it should stop at about 2,000 rounds. Alice is 50 times longer, so it never gets there.
 
+### Why the loss stops at 2.41: the bigram sees only one character
+
+Training is finished: the logits are as good as they can get (they match plain counting, above). Yet the loss stays at **2.41**, because the bigram's guess depends **only on the last character**. Real counts from the whole book (144,604 characters):
+
+| What you have read | Times in Alice | What comes next |
+|---|---:|---|
+| `n` | 6,955 | space 18.5%, `d` 18.3%, `g` 16.4%, `e` 7.9% … |
+| `nin` | 86 | `g` 94.2%, `e` 5.8% |
+| `beginnin` | 14 | `g` **100%** |
+
+Reading `beginnin`, the next letter is obviously `g`. The bigram sees only the last `n`, so it gives the same probabilities as after *every* `n` (in *and*, *in*, *an* …): its top choice is a **space** (18.5%), and `g` gets only 16.4%. The clue can also be in an earlier word: after `the Mock T` the next letter is `u` (*Turtle*) every time, but the bigram only sees the `T`.
+
+So more training can't lower the loss: the information simply isn't in its one row. To guess better, the model must use **everything it has read**, not just the last character.
+
+**Why not a bigger table?** One row for every combination of the last few characters:
+
+| Looks back | Rows | Logits (rows × 75) |
+|---|---:|---:|
+| 1 character (the bigram) | 75 | 5,625 |
+| 2 characters | 75 × 75 = 5,625 | 421,875 |
+| 3 characters | 75³ = 421,875 | 31,640,625 |
+| 8 characters (`beginnin`) | 75⁸ ≈ 1.0 × 10¹⁵ | ≈ 7.5 × 10¹⁶ |
+
+Far too big, and almost all empty: the book has only 92,750 different 8-character pieces out of about 10¹⁵ possible ones, so nearly every row would never get a single question and would stay random. And each row learns alone: what `beginnin` learns doesn't help `Beginnin`.
+
+**The solution: embedding vectors, with two tables.**
+
+1. **Table 1, the token embedding (75 × 32):** each character gets one **vector**, a list of 32 numbers that describes it.
+2. **The middle (attention, Step 4):** to use several characters, **mix their vectors**. The result is still 32 numbers, however many characters went in.
+3. **Table 2, the output layer (32 × 75, + 75 bonuses):** turn those 32 numbers into 75 logits, then softmax as before.
+
+```
+bigram:       last character → its row → 75 logits                          (sees 1 character)
+from step 4:  each character → a vector of 32 numbers
+              → mix in the vectors of the characters before it (attention)
+              → still 32 numbers → 75 logits                                 (sees the whole chunk)
+```
+
+The two tables **on their own** are just a squeezed bigram (75 × 32 + 32 × 75 + 75 = 4,875 numbers instead of 5,625, still one character back). The gain comes from the mixing in the middle, which vectors make possible: a row of 75 *logits* is an answer, while a vector is a *description* that can be combined with others. The result, in Step 5: validation loss **1.546** instead of 2.41.
+
+> Every number of this, shrunk to 10 letters and vectors of 3: **[two tables at 10 × 10](Embedding-10x10.md)**. Table 1 and the output layer worked out by hand, one nudge through both tables, 5,000 nudges, and what the vectors learn.
+
 ---
 
 ## Step 4: Attention (the ideas, one small step at a time)
 
+> **New to attention?** Start with [attention in words](Attention-in-words.md): the cat and "it", with easy made-up numbers, then come back here for the real ones.
+
 ### 4.1 The plan: what changes, what stays the same
 
-The bigram reads only **one** character before guessing. But the clue is often a few characters back: after just `c`, the next character is `e` only 31% of the time; after `Alic`, it's 100%. **Goal:** let the model read all 8 characters of the chunk and learn which ones matter.
+The bigram reads only **one** character before guessing (see [why the loss stops at 2.41](#why-the-loss-stops-at-241-the-bigram-sees-only-one-character)). But the clue is often a few characters back: after just `c`, the next character is `e` only 31% of the time; after `Alic`, it's 100%. **Goal:** let the model read all 8 characters of the chunk and learn which ones matter.
 
 **Stays the same:** questions and answers (`x`, `y`), softmax, loss, nudging, the training loop, train/validation loss, writing with marbles.
 
 **Changes: only the middle.**
 
 ```
-BIGRAM:     character → its row in the 75 × 75 table → 75 scores
+BIGRAM:     character → its row in the 75 × 75 table → 75 logits
 
-ATTENTION:  character → A. embedding (its "ID card" of numbers)
+ATTENTION:  character → A. embedding (its token embedding: a vector of numbers)
                       → B. + position stamp (which seat it sits in)
                       → C. attention (look back, borrow from helpful characters)
-                      → D. output layer → 75 scores
+                      → D. output layer → 75 logits
 ```
 
 **Why characters first, not words?** On the trimmed Alice, words give a vocabulary of 2,984 with only 35,519 tokens: about 12 examples per word, 1,331 words (45%) seen only once, and 209 exam words (6%) never seen in training. Characters give about 1,900 examples each and no unknown tokens. The attention code doesn't depend on the tokenizer, so words and BPE get the same model afterwards, compared side by side.
 
-### 4.2 Embedding: each character gets an ID card
+### 4.2 Embedding: each character gets a token embedding
 
 A table of **75 rows × 32 numbers** (`nn.Embedding(75, 32)`; 32 is a setting we choose, called **d**). Each row describes one character. Random at first, adjusted by training.
 
@@ -1084,19 +1128,19 @@ A table of **75 rows × 32 numbers** (`nn.Embedding(75, 32)`; 32 is a setting we
 | `A` | 14 | −1.38, 0.49, −1.00, 0.03, −0.43, −0.98 |
 | `c` | 45 | 0.64, −0.44, −1.00, 0.38, 0.04, 0.59 |
 
-**Difference from the bigram:** a bigram row *is* the answer (75 scores for the next character). An embedding row is a **description** of the character itself, which can be **mixed** with the descriptions of earlier characters before guessing. Nobody decides what each number means; training finds useful ones.
+**Difference from the bigram:** a bigram row *is* the answer (75 logits for the next character). An embedding row is a **description** of the character itself, which can be **mixed** with the descriptions of earlier characters before guessing. Nobody decides what each number means; training finds useful ones.
 
-For a chunk like `'Alice wa'`, the lookup gives one card per character: shape `(8, 32)`.
+For a chunk like `'Alice wa'`, the lookup gives one vector per character: shape `(8, 32)`.
 
 ### 4.3 Position stamp: which seat each character sits in
 
-The same character always gets the same card, wherever it is. In `Hatter`, both `t`s look identical, and `tea` would look like `eat`.
+The same character always gets the same vector, wherever it is. In `Hatter`, both `t`s look identical, and `tea` would look like `eat`.
 
-**Picture:** 8 kids in a row, each with a **name tag** (the ID card). Two are called `t`. Add a **seat number** and they're different, and you know the order.
+**Picture:** 8 kids in a row, each with a **name tag** (the token embedding). Two are called `t`. Add a **seat number** and they're different, and you know the order.
 
-A second table, **8 rows × 32 numbers** (`nn.Embedding(8, 32)`), one row per seat, also learned. Each card gets its seat's stamp **added**, number by number:
+A second table, **8 rows × 32 numbers** (`nn.Embedding(8, 32)`), one row per seat, also learned. Each vector gets its seat's stamp **added**, number by number:
 
-| Seat | Char | Name tag (made up, 3 numbers) | + Seat card | = Final card |
+| Seat | Char | Name tag (made up, 3 numbers) | + Position embedding | = Final vector |
 |---|---|---|---|---|
 | 3 | `t` | 1, 0, 2 | 0, 5, 0 | **1, 5, 2** |
 | 4 | `t` | 1, 0, 2 | 3, 0, 1 | **4, 0, 3** |
@@ -1111,7 +1155,7 @@ The model has read `Alice wa` and must guess what comes next. The bigram saw onl
 
 1. **Look back** at the characters before it (never ahead: the future isn't written yet).
 2. **Decide who's useful**, splitting 100 points: `A l i c e ␣` get 0, `w` gets **95**, `a` itself 5. ("`wa`" usually starts "**was**".)
-3. **Borrow information:** mix in 95% of what `w` knows. The card now means "an `a` right after a `w`".
+3. **Borrow information:** mix in 95% of what `w` knows. The vector now means "an `a` right after a `w`".
 4. **Guess:** `s` **67%**.
 
 **Where the points come from:** they start random and are nudged by training, like the bigram's table. What a trained model learned to look at (real run):
@@ -1139,40 +1183,40 @@ Compare your question with every spine; the better the match, the more attention
 - The last `a` makes a **query**: "I'm looking for the letter right before me, one that tells me how this word goes on."
 - Every earlier character shows a **key**: `A` "a capital, far back, starting a name"; `e` "a vowel ending a word"; space "a gap between words"; `w` "a `w`, right before you, starting a word".
 - Question vs. labels → points: `w` 95, `a` 5, the rest 0.
-- The `a` takes 95% of `w`'s **value** ("a `w`-word just began"), adds it to its card, and guesses `s` ("was").
+- The `a` takes 95% of `w`'s **value** ("a `w`-word just began"), adds it to its vector, and guesses `s` ("was").
 
-**Each character plays two roles:** asking for help (its query), and being found and giving help (its key and value). What makes you easy to **find** isn't what's useful to **hand over**, so the model learns them separately: three learned tables turn each card into its query, key and value, all starting random and nudged by training.
+**Each character plays two roles:** asking for help (its query), and being found and giving help (its key and value). What makes you easy to **find** isn't what's useful to **hand over**, so the model learns them separately: three learned tables turn each vector into its query, key and value, all starting random and nudged by training.
 
 **In one line:** query = what I'm looking for; key = what I am, so others can find me; value = what I give to whoever picks me.
 
-**Inside, for the curious:** each character makes a **question** ("what am I looking for?"), a **label** ("what am I?") and a **message** ("what I share"), each by multiplying its card by a learned 32 × 32 table. Points = how well my question matches each earlier label (multiply number by number, add up), with future seats set to 0% (the **mask**), then softmax so the points add up to 100%. The borrowed information is the messages mixed by those percentages, added to my own card.
+**Inside, for the curious:** each character makes a **question** (query) ("what am I looking for?"), a **label** (key) ("what am I?") and a **message** (value) ("what I share"), each by multiplying its vector by a learned 32 × 32 table. Points = how well my question matches each earlier label (multiply number by number, add up), with future seats set to 0% (the **mask**), then softmax so the points add up to 100%. The borrowed information is the messages mixed by those percentages, added to my own vector.
 
 In a quick run, even this single, simple attention lowered the exam loss from the bigram's **2.41 to 2.18**.
 
-### 4.5 Output layer: turning the card back into a guess
+### 4.5 Output layer: turning the vector back into a guess
 
-After attention, the last character's card is **32 numbers** ("an `a`, in seat 8, right after a `w`"). To guess, the model needs **one score for each of the 75 characters**. 32 numbers in, 75 scores out: that's the output layer's only job.
+After attention, the last character's vector is **32 numbers** ("an `a`, in seat 8, right after a `w`"). To guess, the model needs **one logit for each of the 75 characters**. 32 numbers in, 75 logits out: that's the output layer's only job.
 
-**The picture: 75 judges**, one per character. Each reads the same card and gives one score: "how much does this card make me think *my* character comes next?"
+**The picture: an output layer of 75 rows**, one per character. Each row reads the same vector and gives one logit: "how much does this vector make me think *my* character comes next?"
 
-- Judge `s` reads "an `a` right after a `w`": "that's *was*, I'm next!" → high score.
-- Judge `Q` reads the same card: "*waQ*? Never." → very low score.
+- Row `s` reads "an `a` right after a `w`": "that's *was*, I'm next!" → high logit.
+- Row `Q` reads the same vector: "*waQ*? Never." → very low logit.
 
-**How a judge scores: its own weights**, 32 numbers. Score = card × weights, number by number, added up (the same "multiply and add" as in attention). Made-up example with 3 numbers:
+**How an output row makes its logit: its own weights**, 32 numbers. Logit = vector × weights, number by number, added up (the same "multiply and add" as in attention). Made-up example with 3 numbers:
 
 ```
-card:            2,  1,  0
-judge s weights:  2,  1,  0   →  2×2 + 1×1 + 0×0       =  5   ← s is likely
-judge Q weights: −1,  0,  3   →  2×(−1) + 1×0 + 0×3    = −2   ← Q is unlikely
+vector:            2,  1,  0
+row s weights:    2,  1,  0   →  2×2 + 1×1 + 0×0       =  5   ← s is likely
+row Q weights:   −1,  0,  3   →  2×(−1) + 1×0 + 0×3    = −2   ← Q is unlikely
 ```
 
-The weights start random and are nudged by training. All 75 judges' weights form a **75 × 32** table, plus one small bonus number per judge (also learned).
+The weights start random and are nudged by training. All 75 output rows' weights form a **75 × 32** table, plus one small bonus number per row (also learned).
 
-**Then it's the bigram again:** 75 scores → softmax → chances → loss and nudge (training), or pull a marble (writing).
+**Then it's the bigram again:** 75 logits → softmax → probabilities → loss and nudge (training), or pull a marble (writing).
 
-Real numbers, the card for `Alice wa`:
+Real numbers, the vector for `Alice wa`:
 
-| Judge | Score | Chance |
+| Output row | Logit | Probability |
 |---|---|---|
 | `s` | 5.96 | **67.3%** ("was") |
 | `y` | 3.82 | 8.0% ("way") |
@@ -1181,28 +1225,28 @@ Real numbers, the card for `Alice wa`:
 | space | 1.00 | 0.5% |
 | `Q` | −9.64 | 0.0% |
 
-| | What the judges read | Guess after `…wa` |
+| | What the output layer reads | Guess after `…wa` |
 |---|---|---|
 | Bigram | just "I'm an `a`" | `s` 13% |
 | Attention | "an `a`, in seat 8, right after a `w`" | `s` **67%** |
 
-The judges and the softmax are the same; the attention model's judges just read a **richer card**.
+The output layer and the softmax are the same; the attention model's output layer just reads a **richer vector**.
 
 #### The weights, in plain words
 
-**A judge's weights are its list of 32 "how much I care" numbers, one for each of the 32 numbers on the card.**
+**An output row's weights are its list of 32 "how much I care" numbers, one for each of the 32 numbers on the vector.**
 
-- A **big positive** weight: "when this part of the card is high, that's good news for me".
+- A **big positive** weight: "when this part of the vector is high, that's good news for me".
 - A **negative** one: "when this part is high, that's bad news for me".
 - **Near zero**: "I don't care about this part".
 
-Think of a hiring panel reading the same CV (the card). The CV has 32 lines. Each judge has their own scoring sheet (weights): one judge weighs "Python" heavily, another doesn't care about it at all. Same CV, different sheets → different scores.
+Think of a hiring panel reading the same CV (the vector). The CV has 32 lines. Each output row is like a panel member with their own scoring sheet (weights): one weighs "Python" heavily, another doesn't care about it at all. Same CV, different sheets → different logits.
 
-To score, a judge multiplies each card number by its own weight and adds all 32 results up.
+To make its logit, an output row multiplies each vector number by its own weight and adds all 32 results up.
 
-**Real numbers** (the trained model with 4 heads + thinking layer; card for `Alice wa`; rounded to 2 decimals, so a product can look a little off):
+**Real numbers** (the trained model with 4 heads + thinking layer; vector for `Alice wa`; rounded to 2 decimals, so a product can look a little off):
 
-| Card position | Card number | Judge `s` weight | Card × weight |
+| Vector position | Vector number | Row `s` weight | Vector × weight |
 |---|---|---|---|
 | 1 | 4.00 | 0.20 | 0.78 |
 | 2 | 0.88 | 0.07 | 0.06 |
@@ -1213,26 +1257,26 @@ To score, a judge multiplies each card number by its own weight and adds all 32 
 | … 26 more … | | | |
 | **Sum of all 32** | | | **8.09** |
 
-Where judge `s`'s score mostly comes from (biggest products):
+Where row `s`'s logit mostly comes from (biggest products):
 
-| Card position | Card number | Judge `s` weight | Card × weight |
+| Vector position | Vector number | Row `s` weight | Vector × weight |
 |---|---|---|---|
 | 27 | 3.13 | 0.47 | **+1.46** |
 | 30 | 4.27 | 0.34 | **+1.44** |
 | 29 | 2.67 | 0.52 | **+1.40** |
 
-Now look at **the same card positions** for judge space:
+Now look at **the same vector positions** for the space row:
 
-| Card position | Card number | Judge space weight | Card × weight |
+| Vector position | Vector number | Space row weight | Vector × weight |
 |---|---|---|---|
 | 27 | 3.13 | −0.52 | **−1.62** |
 | 30 | 4.27 | −0.90 | **−3.84** |
 
-Same card numbers, opposite weights. Card positions 27 and 30 are high when the text is "in the middle of a word like *wa…*". Judge `s` has learned "that's good for me", and judge space has learned "that's bad for me: a word isn't over after *wa*".
+Same vector numbers, opposite weights. Vector positions 27 and 30 are high when the text is "in the middle of a word like *wa…*". Row `s` has learned "that's good for me", and the space row has learned "that's bad for me: a word isn't over after *wa*".
 
-All four judges side by side (same card):
+All four output rows side by side (same vector):
 
-| Judge | Weights part (sum of 32) | Bonus | Score | Chance |
+| Output row | Weights part (sum of 32) | Bonus | Logit | Probability |
 |---|---|---|---|---|
 | `s` | 8.09 | 0.93 | 9.02 | **89.6%** |
 | `y` | 6.99 | −0.36 | 6.63 | 8.2% |
@@ -1243,24 +1287,24 @@ All four judges side by side (same card):
 
 **Nobody writes the weights.** They start as random numbers. In every training round, the nudge pushes each weight a little:
 
-- When `s` was the right answer, judge `s`'s weights moves toward this card, so the same kind of card scores higher next time.
-- The judges that wrongly scored high move away from it.
+- When `s` was the right answer, output row `s`'s weights move toward this vector, so the same kind of vector gets a higher logit next time.
+- The output rows that wrongly gave a high logit move away from it.
 
-After 10,000 rounds, the weights are what you see above. All 75 judges' weights stacked together are the output layer's **75 × 32 table** (2,400 numbers). In PyTorch it's `judges.weight`, and each row is one judge's weights.
+After 10,000 rounds, the weights are what you see above. All 75 rows' weights stacked together are the output layer's **75 × 32 table** (2,400 numbers). In PyTorch it's `output_layer.weight`, and each row is one character's weights.
 
-**Why "weights".** It's the general ML word for any learned "how much I care" numbers. The question/label/message tables, the thinking-layer tables and the projection are all weights too, in other parts of the model.
+**Why "weights".** It's the general ML word for any learned "how much I care" numbers. The question (query), label (key) and message (value) tables, the thinking-layer tables and the projection are all weights too, in other parts of the model.
 
 #### The bonus number (bias)
 
 One extra learned number added **at the end** of a multiply-and-add:
 
 ```
-score = (card × weights, number by number, added up)  +  bonus
+logit = (vector × weights, number by number, added up)  +  bonus
 ```
 
-The weights part depends on the card ("what does this card tell me?"). The bonus **doesn't**: it's the judge's **head start**, the same every time, i.e. "how common am I, in general?". Real bonuses from the trained model (4 heads + thinking layer):
+The weights part depends on the vector ("what does this vector tell me?"). The bonus **doesn't**: it's the output row's **head start**, the same every time, i.e. "how common am I, in general?". Real bonuses from the trained model (4 heads + thinking layer):
 
-| Judge | Bonus | Appears in Alice |
+| Output row | Bonus | Appears in Alice |
 |---|---|---|
 | space | +1.52 (highest) | 24,617 times |
 | `t` | +0.93 | 10,345 |
@@ -1269,11 +1313,11 @@ The weights part depends on the card ("what does this card tell me?"). The bonus
 | `ù` | −2.59 | once |
 | `0` | −2.84 (lowest) | once |
 
-Nobody set these: training nudged common characters to a positive head start and rare ones to a negative one. For `Alice wa` → judge `s`: weights part 8.09 + bonus 0.93 = score 9.02. Most comes from the card; the bonus is a small push.
+Nobody set these: training nudged common characters to a positive head start and rare ones to a negative one. For `Alice wa` → row `s`: weights part 8.09 + bonus 0.93 = logit 9.02. Most comes from the vector; the bonus is a small push.
 
-**Why have it?** Without bonuses, an all-zero card would give every character the same chance; the bonus lets the model say "when in doubt, a space is a better bet than a `Z`".
+**Why have it?** Without bonuses, an all-zero vector would give every character the same probability; the bonus lets the model say "when in doubt, a space is a better bet than a `Z`".
 
-**Where else:** every table marked "+ bonus" has one bonus per output: the judges (75: each character's head start), thinking "spread out" (128: how easily each detector fires; positive = fires readily, negative = stricter), thinking "squeeze back" (32) and the projection (32). The question, label and message tables have none (`bias=False`), the usual choice for attention.
+**Where else:** every table marked "+ bonus" has one bonus per output: the output layer (75: each character's head start), thinking "spread out" (128: how easily each detector fires; positive = fires readily, negative = stricter), thinking "squeeze back" (32) and the projection (32). The question, label and message tables have none (`bias=False`), the usual choice for attention.
 
 ### 4.6 The real run on Alice
 
@@ -1282,12 +1326,12 @@ Script: [`step4_attention.py`](step4_attention.py). Run it with `uv run characte
 **1. The model's parts** (every number in it starts random and is nudged by training):
 
 ```
-  A. ID cards               75 × 32    2,400 numbers
-  B. seat cards              8 × 32      256 numbers
+  A. token embeddings               75 × 32    2,400 numbers
+  B. position embeddings              8 × 32      256 numbers
   C. attention: question    32 × 32    1,024 numbers
      attention: label       32 × 32    1,024 numbers
      attention: message     32 × 32    1,024 numbers
-  D. judges                 75 × 32    2,475 numbers   (75 judges × 32 weights + 75 bonus numbers)
+  D. output layer           75 × 32    2,475 numbers   (75 rows × 32 weights + 75 bonus numbers)
   Total                                8,203 numbers   (bigram: 5,625)
 ```
 
@@ -1347,11 +1391,21 @@ Each upgrade is tried on its own, everything else unchanged (same data, settings
 
 **The idea:** 4 helpers instead of 1. Each does its own "look back, pick, borrow", with its own question, so each can learn to look for a **different** clue. Like asking four friends to read a sentence for you: one checks the last letter, one the start of the word, one looks for a capital, and so on.
 
-**Each head reads the whole card.** The 32 numbers are *not* cut into 4 slices on the way in. Every head reads all 32, and each has its own three small tables (32 × 8) for its question, label and message, so each turns the same card into a different question. What's smaller is the report each head brings back: 8 numbers. Like four friends who each read the **whole** page and write a short note; the four notes stapled together (8 + 8 + 8 + 8 = 32) are then blended by the **projection** and added to the card.
+> **The same idea in words (made-up numbers):** in "the cat sat on the mat and it ___", the next word is one of *purred*, *purrs*, *ripped*, *rips*. "it" needs two clues: **who?** (cat → purr, not rip) and **when?** (sat → past, not now). One head's shares add up to 100%, so it can't look hard at both. Head 1 asks "animal?" and gives cat 90.07%; head 2 asks "time word?" and gives sat 88.64%. Their reports go side by side, are blended and added to "it":
+>
+> | What "it" used | purred | purrs | ripped | rips |
+> |---|---:|---:|---:|---:|
+> | nothing | 25% | 25% | 25% | 25% |
+> | head 1 only (who?) | 49.97% | 49.97% | 0.03% | 0.03% |
+> | head 1 + head 2 (who? + when?) | **99.85%** | 0.08% | 0.07% | 0.00% |
+>
+> Every number worked out: [attention in words, Step 6](Attention-in-words.md#step-6-several-heads-purred-purrs-ripped-or-rips).
 
-**Two different 8s.** "8 numbers per head" is 32 ÷ 4 heads. "8 characters" is the context length. They're equal by coincidence: with 2 heads each report would be 16 numbers; with a context length of 16 there would be 16 seats, and still 8 numbers per head. Each head works on every seat, so one head's output is 8 seats × 8 numbers, and the 4 heads together give 8 seats × 32: an updated card for every seat.
+**Each head reads the whole vector.** The 32 numbers are *not* cut into 4 slices on the way in. Every head reads all 32, and each has its own three small tables (32 × 8) for its question (query), label (key) and message (value), so each turns the same vector into a different question. What's smaller is the report each head brings back: 8 numbers. Like four friends who each read the **whole** page and write a short note; the four notes stapled together (8 + 8 + 8 + 8 = 32) are then blended by the **projection** and added to the vector.
 
-**Keeping the size fair:** each head works with 8 numbers (32 ÷ 4). Their 4 results are put side by side (32 again), and a small 32 × 32 table (the **projection**) blends them before adding to the card. Total: 9,259 numbers (was 8,203).
+**Two different 8s.** "8 numbers per head" is 32 ÷ 4 heads. "8 characters" is the context length. They're equal by coincidence: with 2 heads each report would be 16 numbers; with a context length of 16 there would be 16 seats, and still 8 numbers per head. Each head works on every seat, so one head's output is 8 seats × 8 numbers, and the 4 heads together give 8 seats × 32: an updated vector for every seat.
+
+**Keeping the size fair:** each head works with 8 numbers (32 ÷ 4). Their 4 results are put side by side (32 again), and a small 32 × 32 table (the **projection**) blends them before adding to the vector. Total: 9,259 numbers (was 8,203).
 
 | Model | Exam loss |
 |---|---|
@@ -1377,14 +1431,14 @@ What each trained head looks at in `the Quee`:
 
 Nobody assigned the jobs: the heads split the work on their own, because that lowered the loss.
 
-**Where the 92% comes from.** The head percentages above are *where each head looked*, not chances for the next letter. The 92% comes from the usual softmax at the very end:
+**Where the 92% comes from.** The head percentages above are *where each head looked*, not probabilities for the next letter. The 92% comes from the usual softmax at the very end:
 
 1. **Each head brings back 8 numbers**, borrowed using its points (head 3, which looked at `Q`, brings back 0.65, 1.97, −1.18, …).
-2. **Side by side:** 4 × 8 = 32 numbers. The projection blends them and adds them to the character's own card: `−0.02, 0.72, −1.18, 0.04, …` ("an `e` in seat 8") becomes `−0.85, 1.12, 0.21, −0.24, …` ("…in a word that started with Q-u and ends in ee").
-3. **The 75 judges score the new card:** `n` 7.43, `f` 3.38, `r` 3.10, `l` 3.09, space 2.92, …
+2. **Side by side:** 4 × 8 = 32 numbers. The projection blends them and adds them to the character's own vector: `−0.02, 0.72, −1.18, 0.04, …` ("an `e` in seat 8") becomes `−0.85, 1.12, 0.21, −0.24, …` ("…in a word that started with Q-u and ends in ee").
+3. **The 75 output rows give the new vector its logits:** `n` 7.43, `f` 3.38, `r` 3.10, `l` 3.09, space 2.92, …
 4. **Softmax:**
 
-| Judge | Score | `e^score` | ÷ total 1,839.4 | Chance |
+| Output row | Logit | `e^logit` | ÷ total 1,839.4 | Probability |
 |---|---|---|---|---|
 | `n` | 7.43 | 1,687.5 | 1,687.5 ÷ 1,839.4 | **91.7%** |
 | `f` | 3.38 | 29.3 | | 1.6% |
@@ -1393,7 +1447,7 @@ Nobody assigned the jobs: the heads split the work on their own, because that lo
 | space | 2.92 | 18.5 | | 1.0% |
 | other 70 | | 60.0 | | 3.3% |
 
-`n`'s score is about 4 above the next one, and "make positive" turns that gap into 1,687.5 vs 29.3. With one attention, the card didn't carry both clues clearly, so the `n` judge's score wasn't far ahead, which gave only 29%.
+`n`'s logit is about 4 above the next one, and "make positive" turns that gap into 1,687.5 vs 29.3. With one attention, the vector didn't carry both clues clearly, so `n`'s logit wasn't far ahead, which gave only 29%.
 
 ```
 “fhery for Quear daryausidert hes.
@@ -1408,9 +1462,11 @@ More real words and names: `Queen(ts)`, `Mock`, `Alice`, `said`, `and the`, `wit
 
 #### 4.7b The thinking layer
 
-**The problem:** attention **gathers** clues (like a detective interviewing witnesses: "I saw a `Q`", "there's an `e` before you"), but then the card goes straight to the judges. Nobody sits down and **combines** the clues: "Q… u… ee… that's *Queen*!"
+**The problem:** attention **gathers** clues (like a detective interviewing witnesses: "I saw a `Q`", "there's an `e` before you"), but then the vector goes straight to the output layer. Nobody sits down and **combines** the clues: "Q… u… ee… that's *Queen*!"
 
-**The idea:** after attention, every seat gets a small **thinking layer** that works on its own card only, using what it already holds plus what it just borrowed.
+> **The same idea in words (made-up numbers):** after attention, "it" in "the cat sat on the mat and it ___" carries "animal" (from cat) and "past" (from sat) as two separate numbers. A detector with weights [1, 0, 1, 0] (animal, past) and bonus −1 fires only when **both** are there: 1 + 1 − 1 = 1 stays, but 1 + 0 − 1 = 0 and 0 + 0 − 1 = −1 become 0 after ReLU. That "animal AND past" detector pushes the guess *purred* from 99.85% to **99.99%**. Every number: [attention in words, Step 7](Attention-in-words.md#step-7-the-thinking-layer-animal-and-past).
+
+**The idea:** after attention, every seat gets a small **thinking layer** that works on its own vector only, using what it already holds plus what it just borrowed.
 
 ```
 attention:       talk to the others  (gather clues)
@@ -1419,19 +1475,19 @@ thinking layer:  think alone         (combine the clues)
 
 **How: 128 little detectors.**
 
-1. **Spread out:** the card's 32 numbers → **128** (a learned 32 × 128 table). Each of the 128 is a detector for one pattern ("end of *Queen*?", "middle of a word?"): positive = "yes, I see it", negative = "no".
+1. **Spread out:** the vector's 32 numbers → **128** (a learned 32 × 128 table). Each of the 128 is a detector for one pattern ("end of *Queen*?", "middle of a word?"): positive = "yes, I see it", negative = "no".
 2. **Switch off the "no"s:** negative → 0, positive stays (**ReLU**).
 3. **Squeeze back:** 128 → 32 (a learned 128 × 32 table).
-4. **Add to the card**, like attention's result.
+4. **Add to the vector**, like attention's result.
 
-For the card of `the Quee`, the first 8 detectors:
+For the vector of `the Quee`, the first 8 detectors:
 
 ```
 before:  3.25  −2.92  −1.06  −2.76  −1.53  −1.60  −1.48  0.81
 after:   3.25   0      0      0      0      0      0     0.81
 ```
 
-Only **12 of the 128** fired for this card; different cards light up different detectors.
+Only **12 of the 128** fired for this vector; different vectors light up different detectors.
 
 **Why switch off negatives?** Without it, "spread out" then "squeeze back" are two rounds of multiply-and-add, which is no more powerful than one. The on/off switch lets detectors decide ("only if `Q` **and** `ee`"). **Why 128?** 4 × 32, the standard choice in GPT models. It adds 8,352 numbers (total 17,611).
 
@@ -1512,7 +1568,7 @@ Without a switch it's clearly worse: barely better than no thinking layer at all
 
 The technical name for the thinking layer.
 
-- **Feed-forward:** information flows **one way**, forwards (card → 128 detectors → 32), never looping back. And unlike attention, each seat works **on its own**, without looking at the other seats.
+- **Feed-forward:** information flows **one way**, forwards (vector → 128 detectors → 32), never looping back. And unlike attention, each seat works **on its own**, without looking at the other seats.
 - **Network:** layers of small connected units (our detectors). From "neural network": the detectors are loosely inspired by brain cells that fire or stay quiet.
 
 Also called **MLP** (multi-layer perceptron) or **FFN**. One GPT block = attention (talk to the other seats) + feed-forward (each seat thinks alone).
@@ -1522,21 +1578,21 @@ Also called **MLP** (multi-layer perceptron) or **FFN**. One GPT block = attenti
 Two kinds of tables are involved:
 
 - **Learned tables:** the numbers the model *keeps*. They start random and are nudged by training. Their numbers are the model's **parameters**.
-- **In-between results:** numbers worked out fresh for every chunk while the model reads it, then thrown away (like the chances in the bigram).
+- **In-between results:** numbers worked out fresh for every chunk while the model reads it, then thrown away (like the probabilities in the bigram).
 
-**Learned tables**, in the order the card flows through them:
+**Learned tables**, in the order the vector flows through them:
 
 | # | Table | Shape | Numbers | What it does |
 |---|---|---|---|---|
-| 1 | ID cards | 75 × 32 | 2,400 | one 32-number card per character |
-| 2 | Seat cards | 8 × 32 | 256 | one 32-number stamp per seat |
-| 3 | Question tables (one per head) | 4 × (32 × 8) | 1,024 | card → 8-number query, per head |
-| 4 | Label tables (one per head) | 4 × (32 × 8) | 1,024 | card → 8-number key, per head |
-| 5 | Message tables (one per head) | 4 × (32 × 8) | 1,024 | card → 8-number value, per head |
+| 1 | token embeddings | 75 × 32 | 2,400 | one 32-number vector per character |
+| 2 | Position embeddings | 8 × 32 | 256 | one 32-number stamp per seat |
+| 3 | Question tables (one per head) | 4 × (32 × 8) | 1,024 | vector → 8-number query, per head |
+| 4 | Label tables (one per head) | 4 × (32 × 8) | 1,024 | vector → 8-number key, per head |
+| 5 | Message tables (one per head) | 4 × (32 × 8) | 1,024 | vector → 8-number value, per head |
 | 6 | Projection | 32 × 32 + 32 bonus | 1,056 | blends the 4 head reports into one 32-number result |
-| 7 | Thinking: spread out | 32 × 128 + 128 bonus | 4,224 | card → 128 detectors |
+| 7 | Thinking: spread out | 32 × 128 + 128 bonus | 4,224 | vector → 128 detectors |
 | 8 | Thinking: squeeze back | 128 × 32 + 32 bonus | 4,128 | 128 detectors → 32 numbers |
-| 9 | Judges | 32 × 75 + 75 bonus | 2,475 | card → 75 scores (one judge per character) |
+| 9 | Output layer | 32 × 75 + 75 bonus | 2,475 | vector → 75 logits (one row per character) |
 | | **Total** | | **17,611** | |
 
 The thinking layer (tables 7 and 8) is almost half the model.
@@ -1545,37 +1601,37 @@ The thinking layer (tables 7 and 8) is almost half the model.
 
 | Step | Result | Shape | Made by |
 |---|---|---|---|
-| Look up cards | ID cards of the 8 characters | 8 × 32 | table 1 |
-| + seat stamps | cards that know their seat | 8 × 32 | + table 2 |
+| Look up vectors | token embeddings of the 8 characters | 8 × 32 | table 1 |
+| + seat stamps | vectors that know their seat | 8 × 32 | + table 2 |
 | Per head: questions, labels, messages | three results per head | 8 × 8 each | tables 3, 4, 5 |
-| Per head: match scores | every seat's question vs. every seat's label | 8 × 8 | question @ label |
+| Per head: matches | every seat's question vs. every seat's label | 8 × 8 | question @ label |
 | Per head: mask + softmax | points (each row adds up to 100%, future = 0%) | 8 × 8 | mask, softmax |
 | Per head: borrowed report | messages mixed by the points | 8 × 8 | points @ message |
 | Side by side | 4 reports of 8 | 8 × 32 | `torch.cat` |
-| Blend + add to card | updated cards | 8 × 32 | table 6, then + card |
+| Blend + add to vector | updated vectors | 8 × 32 | table 6, then + vector |
 | Spread out | 128 detector readings per seat | 8 × 128 | table 7 |
 | ReLU | negatives switched off | 8 × 128 | ReLU |
-| Squeeze back + add to card | updated cards | 8 × 32 | table 8, then + card |
-| Judges | 75 scores per seat | 8 × 75 | table 9 |
-| Softmax | 75 chances per seat | 8 × 75 | softmax |
+| Squeeze back + add to vector | updated vectors | 8 × 32 | table 8, then + vector |
+| Output layer | 75 logits per seat | 8 × 75 | table 9 |
+| Softmax | 75 probabilities per seat | 8 × 75 | softmax |
 
-The card stays **32 numbers wide** the whole way (8 × 32), except inside a head (8 numbers) and inside the thinking layer (128). It only becomes 75 at the very end, for the judges.
+The vector stays **32 numbers wide** the whole way (8 × 32), except inside a head (8 numbers) and inside the thinking layer (128). It only becomes 75 at the very end, for the output layer.
 
 #### 4.7c Stacking several blocks
 
-**A block** is the pair we've built so far: **heads (look back and borrow) + thinking layer (think about it)**, each one adding its result onto the card. A block takes in 8 × 32 cards and gives back 8 × 32 cards, the same shape. So you can feed the output of one block into another, like rooms in a row: the cards walk through room 1, then room 2, then room 3, and are a bit richer after each one. Only after the last room do the judges score them.
+**A block** is the pair we've built so far: **heads (look back and borrow) + thinking layer (think about it)**, each one adding its result onto the vector. A block takes in 8 × 32 vectors and gives back 8 × 32 vectors, the same shape. So you can feed the output of one block into another, like rooms in a row: the vectors walk through room 1, then room 2, then room 3, and are a bit richer after each one. Only after the last room does the output layer turn them into logits.
 
 ```
-ID card + seat card
+token embedding + position embedding
    → block 1 (heads + thinking)
    → block 2 (heads + thinking)      ← new
    → block 3 (heads + thinking)      ← new
-   → judges → softmax
+   → output layer → softmax
 ```
 
-**Why it could help:** in block 1, each seat can only borrow from the *plain* cards ("I'm a `w`"). In block 2, it borrows from cards that have *already* borrowed ("I'm a `w` and I'm after `Alice `, so I'm likely the start of *was*"). Deeper rooms can build bigger ideas out of smaller ones. That's how real GPTs work: GPT-2 small has 12 blocks, and big models have around 100.
+**Why it could help:** in block 1, each seat can only borrow from the *plain* vectors ("I'm a `w`"). In block 2, it borrows from vectors that have *already* borrowed ("I'm a `w` and I'm after `Alice `, so I'm likely the start of *was*"). Deeper rooms can build bigger ideas out of smaller ones. That's how real GPTs work: GPT-2 small has 12 blocks, and big models have around 100.
 
-Each new block brings its **own** tables: its own question/label/message tables, projection and thinking tables. That's 12,480 more learned numbers per block. Nothing is shared between blocks.
+Each new block brings its **own** tables: its own question (query), label (key) and message (value) tables, projection and thinking tables. That's 12,480 more learned numbers per block. Nothing is shared between blocks.
 
 **The real run** (same settings: 10,000 rounds, batch 32, learning rate 0.01, ReLU, context 8):
 
@@ -1606,9 +1662,9 @@ Text, starting from `Alice wa` (seed 7):
 
 1. **More blocks barely helped: 1.940 → 1.939 → 1.938.** We added 25,000 learned numbers to gain 0.002. The 3-block model is a bit more *confident* about easy cases (`the Hatt` → `e` 98% vs. 83%), but on average it's no better. Why: **the model can only ever see 8 characters back.** Extra rooms give it more thinking, but there's nothing more to think *about*: 8 characters is less than two words. It's like hiring more detectives to study the same tiny photo. The bottleneck is the **context**, not the thinking. That's the next upgrade: a longer context.
 
-2. **4 blocks blew up.** At round 2,000 it was fine (2.070), then by round 4,000 the loss shot to **1,306**. A loss of 1,306 means that, on average, it gave the right answer a chance of about e^−1306: it was extremely sure of wrong answers. Training then crawled back to 12, which is still far worse than the random start (4.74). Why: every block **adds** its result onto the card. With 4 blocks adding, the numbers on the card can grow very large. Large numbers make the nudges huge, a huge nudge throws the weights far off, and the model wrecks itself. This is called **training instability** ("exploding"). Real GPTs prevent it with **layer norm**: before each room, the card is rescaled back to a normal size. That's the upgrade after longer context. Once it's in, we'll re-run 4 blocks to see if it really fixes this.
+2. **4 blocks blew up.** At round 2,000 it was fine (2.070), then by round 4,000 the loss shot to **1,306**. A loss of 1,306 means that, on average, it gave the right answer a probability of about e^−1306: it was extremely sure of wrong answers. Training then crawled back to 12, which is still far worse than the random start (4.74). Why: every block **adds** its result onto the vector. With 4 blocks adding, the numbers on the vector can grow very large. Large numbers make the nudges huge, a huge nudge throws the weights far off, and the model wrecks itself. This is called **training instability** ("exploding"). Real GPTs prevent it with **layer norm**: before each room, the vector is rescaled back to a normal size. That's the upgrade after longer context. Once it's in, we'll re-run 4 blocks to see if it really fixes this.
 
-**In one line:** stacking blocks is how real models get deep, but with an 8-character view it barely helps, and without a "rescale the card" step, too many blocks can blow up.
+**In one line:** stacking blocks is how real models get deep, but with an 8-character view it barely helps, and without a "rescale the vector" step, too many blocks can blow up.
 
 
 #### 4.7d A longer context (look further back)
@@ -1639,9 +1695,9 @@ question 8:  sees "This tim"   → answer e
 - Questions per round = chunks × context length: 32 × 8 = **256**, and with context 64: 32 × 64 = **2,048**.
 - The validation loss averages over **all** seats, including early ones that see only a few characters. So even the context-64 model's loss includes plenty of guesses made with little context.
 
-**What has to change in the model: only the seat cards.** The position table needs one seat card per seat, so it grows from 8 × 32 to 64 × 32. Everything else stays the same size: heads, thinking layer, judges. That's why the learned numbers barely move (17,611 → 19,403). Attention doesn't care how many seats there are: each seat just looks back at more of them.
+**What has to change in the model: only the position embeddings.** The position table needs one position embedding per seat, so it grows from 8 × 32 to 64 × 32. Everything else stays the same size: heads, thinking layer, output layer. That's why the learned numbers barely move (17,611 → 19,403). Attention doesn't care how many seats there are: each seat just looks back at more of them.
 
-| Context | Seat-card table | Learned numbers |
+| Context | Seat-vector table | Learned numbers |
 |---|---|---|
 | 8 | 8 × 32 = 256 | 17,611 |
 | 16 | 16 × 32 = 512 | 17,867 |
@@ -1688,14 +1744,14 @@ There are more real words (*thought, herself, glad, words, Mock Turtle, Rabbit, 
 
 A single example can also go against the average: with context 32, `Alice wa` → `s` was only 54%. The loss is an average over thousands of guesses, so trust the loss over any one example.
 
-**3 blocks start to pay off now (1.706 → 1.667)** at context 32, unlike in 4.7c. With more to look at, the extra rooms finally have something to think about. Its loss also wobbled *up* at the end (1.646 at round 8,000 → 1.667 at 10,000, with the training loss up too). That's a small version of 4.7c's blow-up, and a sign we need the **"rescale the card" step (layer norm)** next.
+**3 blocks start to pay off now (1.706 → 1.667)** at context 32, unlike in 4.7c. With more to look at, the extra rooms finally have something to think about. Its loss also wobbled *up* at the end (1.646 at round 8,000 → 1.667 at 10,000, with the training loss up too). That's a small version of 4.7c's blow-up, and a sign we need the **"rescale the vector" step (layer norm)** next.
 
 
-#### 4.7e Layer norm: rescale the card before each room
+#### 4.7e Layer norm: rescale the vector before each room
 
-**The problem, from 4.7c:** with 4 blocks, the loss jumped from 2.07 to 1,306. This time we also measured **how big the card's numbers were** at each point (the typical size of one card number), and **how big the biggest nudge was**. Here's 4 blocks, context 8, *without* layer norm:
+**The problem, from 4.7c:** with 4 blocks, the loss jumped from 2.07 to 1,306. This time we also measured **how big the vector's numbers were** at each point (the typical size of one vector number), and **how big the biggest nudge was**. Here's 4 blocks, context 8, *without* layer norm:
 
-| Round | Val loss | Card size: start → after block 1 → 2 → 3 → 4 | Biggest nudge so far |
+| Round | Val loss | Vector size: start → after block 1 → 2 → 3 → 4 | Biggest nudge so far |
 |---|---|---|---|
 | 0 | 4.74 | 1.4 → 1.5 → 1.6 → 1.6 → 1.8 | – |
 | 1,000 | 2.13 | 0.9 → 1.1 → 1.2 → 1.4 → 1.8 | 4.3 |
@@ -1703,22 +1759,22 @@ A single example can also go against the average: with context 32, `Alice wa` �
 | **3,000** | **1,708** | 0.8 → 55 → 1,512 → 4,509 → **7,296** | **193,315,440** |
 | 10,000 | 11.99 | 0.5 → 14 → 181 → 637 → 100 | (same) |
 
-Somewhere between round 2,000 and 3,000, one nudge was about **45 million times bigger** than any before it (193 million vs. 4.3). It threw the weights far off, and from then on the card numbers grew room by room: each block **adds** its result onto the card, so a big card makes a bigger result, which makes an even bigger card. By block 4 a card number was around 7,000 instead of around 1. The model never fully recovered.
+Somewhere between round 2,000 and 3,000, one nudge was about **45 million times bigger** than any before it (193 million vs. 4.3). It threw the weights far off, and from then on the vector numbers grew room by room: each block **adds** its result onto the vector, so a big vector makes a bigger result, which makes an even bigger vector. By block 4 a vector number was around 7,000 instead of around 1. The model never fully recovered.
 
-**The fix: layer norm.** Before each room reads the card, rescale its 32 numbers to a normal size. It has two steps.
+**The fix: layer norm.** Before each room reads the vector, rescale its 32 numbers to a normal size. It has two steps.
 
 **Step 1: center and squash (fixed maths, nothing learned).**
-- Take the card's 32 numbers. Find their **average** and their **spread** (how far they typically are from the average).
+- Take the vector's 32 numbers. Find their **average** and their **spread** (how far they typically are from the average).
 - From each number, subtract the average and divide by the spread.
-- Now the card has an average of 0 and a spread of 1, *whatever* size it was before. A card full of 7,000s and a card full of 0.7s both come out the same normal size. Only the **pattern** is kept (which numbers are high and which are low), not the overall loudness.
+- Now the vector has an average of 0 and a spread of 1, *whatever* size it was before. A vector full of 7,000s and a vector full of 0.7s both come out the same normal size. Only the **pattern** is kept (which numbers are high and which are low), not the overall loudness.
 
 **Step 2: a learned volume knob and a learned shift per number.**
 - Each of the 32 positions has its own **gain** (multiply) and **shift** (add), learned by nudging like everything else. They start at gain 1, shift 0.
 - This lets the model choose its own "normal size", instead of being forced to exactly 0 and 1.
 
-**Real numbers** (the trained 4-block model, the card for `a` at the end of `Alice wa`, just before block 1 reads it; first 6 of 32 shown, rounded):
+**Real numbers** (the trained 4-block model, the vector for `a` at the end of `Alice wa`, just before block 1 reads it; first 6 of 32 shown, rounded):
 
-| Card position | Card number | Step 1: (number − 0.10) ÷ 1.22 | × gain | + shift | = What the room reads |
+| Vector position | Vector number | Step 1: (number − 0.10) ÷ 1.22 | × gain | + shift | = What the room reads |
 |---|---|---|---|---|---|
 | 1 | 2.89 | 2.29 | × 0.17 | −0.02 | 0.38 |
 | 2 | 0.66 | 0.46 | × 0.26 | +0.15 | 0.27 |
@@ -1727,17 +1783,17 @@ Somewhere between round 2,000 and 3,000, one nudge was about **45 million times 
 | 5 | −0.97 | −0.88 | × 0.26 | −0.09 | −0.32 |
 | 6 | −0.48 | −0.48 | × 0.35 | −0.01 | −0.17 |
 
-All 32 numbers of this card: average 0.10, spread 1.22. (Small differences in the last column come from rounding.) Training chose gains of about 0.15–0.45, i.e. "a bit quieter than 1".
+All 32 numbers of this vector: average 0.10, spread 1.22. (Small differences in the last column come from rounding.) Training chose gains of about 0.15–0.45, i.e. "a bit quieter than 1".
 
-**Where it goes:** in front of the heads and in front of the thinking layer inside every block, and once more in front of the judges:
+**Where it goes:** in front of the heads and in front of the thinking layer inside every block, and once more in front of the output layer:
 
 ```
-card → [rescale] → heads    → add to card
-     → [rescale] → thinking → add to card      (× 4 blocks)
-     → [rescale] → judges → softmax
+vector → [rescale] → heads    → add to vector
+     → [rescale] → thinking → add to vector      (× 4 blocks)
+     → [rescale] → output layer → softmax
 ```
 
-The card itself still grows as rooms keep adding to it, but **every room always reads a normal-sized copy**. So no room is ever fed giant numbers, and the nudges stay small.
+The vector itself still grows as rooms keep adding to it, but **every room always reads a normal-sized copy**. So no room is ever fed giant numbers, and the nudges stay small.
 
 **Cost:** 64 learned numbers per rescale (32 gains + 32 shifts). With 4 blocks that's 9 rescales × 64 = **576**, so 55,051 → 55,627.
 
@@ -1752,13 +1808,13 @@ The card itself still grows as rooms keep adding to it, but **every room always 
 
 The 4-block model with layer norm (round by round):
 
-| Round | Val loss | Card size: start → after block 1 → 2 → 3 → 4 |
+| Round | Val loss | Vector size: start → after block 1 → 2 → 3 → 4 |
 |---|---|---|
 | 1,000 | 2.005 | 1.4 → 8.9 → 11.4 → 13.5 → 14.2 |
 | 3,000 | 1.913 | 1.3 → 12.4 → 17.4 → 22.6 → 24.6 |
 | 10,000 | 1.815 | 1.3 → 14.5 → 18.7 → 25.3 → 29.0 |
 
-It's smooth and never blows up. The card does grow (up to about 29), but steadily, and the rooms only ever read the rescaled copy.
+It's smooth and never blows up. The vector does grow (up to about 29), but steadily, and the rooms only ever read the rescaled copy.
 
 **What we learned**
 
@@ -1785,17 +1841,19 @@ It's smooth and never blows up. The card does grow (up to about 29), but steadil
 
 #### 4.7f Dropout: randomly switch off some numbers while training
 
+> **In plain words:** dropout zeroes **random single numbers**, not whole columns: each number gets its own 10% coin flip, so in one round "it" may lose its number 3 while "cat" keeps its number 3. We only choose the rate; PyTorch picks which ones, anew every round. It zeroes the **in-between numbers** flowing through (vectors, shares, results), never the learned weights, and only in training. Worked through on the cat example: [attention in words, Step 8](Attention-in-words.md#step-8-dropout-switching-off-random-numbers-in-training-only).
+
 **The problem, from 4.7e:** the best model (4 blocks, context 64, layer norm) had train loss 1.228 but val loss 1.564, a **gap of 0.34**. Its val loss stopped improving after about round 4,000 while the train loss kept falling. The model was starting to **memorise** the training text instead of learning patterns that work on new text.
 
-**The idea: in every training round, randomly switch off some numbers (set them to 0).** With dropout 0.1, each number has a 10% chance of being switched off. A *different* random 10% is switched off each round.
+**The idea: in every training round, randomly switch off some numbers (set them to 0).** With dropout 0.1, each number has a 10% probability of being switched off. A *different* random 10% is switched off each round.
 
-**Why that stops memorising.** Imagine a study group where, every day, a random tenth of the members stay home. Nobody can rely on one particular friend always being there to answer, so **everyone has to understand the material themselves**. In the model, no weight can depend on one exact detail on the card (one specific number, which is how memorising works), because that number might be 0 this round. It has to learn patterns that are spread over many numbers, and those also work on new text.
+**Why that stops memorising.** Imagine a study group where, every day, a random tenth of the members stay home. Nobody can rely on one particular friend always being there to answer, so **everyone has to understand the material themselves**. In the model, no weight can depend on one exact detail on the vector (one specific number, which is how memorising works), because that number might be 0 this round. It has to learn patterns that are spread over many numbers, and those also work on new text.
 
-**Real numbers** (dropout 0.1, the first 8 numbers of a card, three different training rounds):
+**Real numbers** (dropout 0.1, the first 8 numbers of a vector, three different training rounds):
 
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Card | 2.60 | −0.13 | 2.48 | −2.34 | −0.35 | −0.29 | 0.86 | 1.60 |
+| Vector | 2.60 | −0.13 | 2.48 | −2.34 | −0.35 | −0.29 | 0.86 | 1.60 |
 | Round 1 | 2.89 | −0.14 | 2.76 | −2.60 | −0.39 | −0.32 | 0.95 | 1.77 |
 | Round 2 | 2.89 | −0.14 | 2.76 | −2.60 | −0.39 | −0.32 | **0** | 1.77 |
 | Round 3 | 2.89 | −0.14 | **0** | −2.60 | −0.39 | −0.32 | 0.95 | 1.77 |
@@ -1805,7 +1863,7 @@ It's smooth and never blows up. The card does grow (up to about 29), but steadil
 
 **Only during training.** When we measure the loss or write text, dropout is **turned off**: every number is used, nothing is scaled. In PyTorch: `model.train()` turns it on, `model.eval()` turns it off. If you forget `model.eval()`, the writing gets randomly damaged.
 
-**Where it goes** (the usual places, as in GPT-2): on the starting card (ID + seat), on the attention points, after the projection, and after the thinking layer. It adds **no learned numbers** (57,419 either way): it's a switch, not a table.
+**Where it goes** (the usual places, as in GPT-2): on the starting vector (token embedding + position embedding), on the attention points, after the projection, and after the thinking layer. It adds **no learned numbers** (57,419 either way): it's a switch, not a table.
 
 **The real run, 10,000 rounds** (4 blocks, context 64, layer norm):
 
@@ -1815,7 +1873,7 @@ It's smooth and never blows up. The card does grow (up to about 29), but steadil
 | 0.1 | 1.462 | 1.574 | 0.11 |
 | 0.2 | 1.671 | 1.736 | 0.07 |
 
-**Surprise: dropout made val loss *worse* after 10,000 rounds.** The gap shrank a lot (0.34 → 0.11 → 0.07), so the memorising stopped, but learning also got slower. With a tenth of the card missing every round, the model learns each pattern more slowly. With 0.2 it's even slower.
+**Surprise: dropout made val loss *worse* after 10,000 rounds.** The gap shrank a lot (0.34 → 0.11 → 0.07), so the memorising stopped, but learning also got slower. With a tenth of the vector missing every round, the model learns each pattern more slowly. With 0.2 it's even slower.
 
 The two runs were moving differently, though, so I trained both for **20,000 rounds**:
 
@@ -1857,29 +1915,95 @@ Text after 20,000 rounds with dropout 0.1: `Alice was his if Cheshat did a side 
 
 ---
 
+#### 4.7g The whole model in one picture: blocks, layer norm, and where the weights come from
+
+**The whole path of one vector:**
+
+```
+token embedding + position embedding                  (once, at the start)
+        │
+        ▼
+┌─────────────── block (×4) ───────────────┐
+│ 1. layer norm      rescale the vector     │
+│ 2. attention       4 heads + projection   │  look back and borrow
+│    → add the result to the vector         │
+│ 3. layer norm      rescale again          │
+│ 4. thinking layer  work on it, alone      │
+│    → add the result to the vector         │
+└───────────────────────────────────────────┘
+        │   (4 blocks, one after another)
+        ▼
+final layer norm  →  output layer  →  logits  →  softmax  →  probabilities
+```
+
+| Part | Job | Looks at other words? |
+|---|---|---|
+| **Layer norm** | keeps the vector's numbers at a normal size | no |
+| **Attention** | borrows from earlier words | **yes, the only part that does** |
+| **Thinking layer** | each seat works on what it just borrowed | no |
+| **Add** | puts the result on top of the old vector, instead of replacing it | no |
+
+Attention **collects** the clues; the thinking layer **works out** what they mean together.
+
+**What is a block?** One round of "look back, then think": layer norm → attention → add, then layer norm → thinking layer → add. TinyGPT stacks **4**. All 4 have the same parts in the same order, but **each has its own weights** (12,608 each), nudged separately. Each block starts from the vectors the previous one made, which already carry borrowed clues, so each round builds on the last, like reading a sentence several times and understanding a bit more each time. Nobody decides what each block does; training finds it. Real runs (context 8, with layer norm): 1 block 1.865, 4 blocks **1.815**. GPT-2 small has 12 blocks.
+
+**What layer norm does, with small numbers.** Every block *adds* onto the vector, so block after block the numbers can grow (without layer norm, 4 blocks blew up: validation loss 11.985, against 1.815 with it). Layer norm makes two moves. On the 4-number vector [2.834, 1.017, 1.773, 0] (made up, from [attention in words, Step 6](Attention-in-words.md#step-6-several-heads-purred-purrs-ripped-or-rips)):
+
+```
+1. center:   average = (2.834 + 1.017 + 1.773 + 0) ÷ 4 = 1.406
+             1.428, −0.389, 0.367, −1.406            (each number − 1.406)
+2. squash:   average of squares = (2.039 + 0.151 + 0.135 + 1.977) ÷ 4 = 1.0755
+             spread = √1.0755 = 1.037
+             1.377, −0.375, 0.354, −1.356            (each ÷ 1.037)
+```
+
+Now the average is 0 and the spread 1, and the pattern is kept (the biggest is still the biggest). Ten times bigger in, [28.34, 10.17, 17.73, 0], gives exactly the same out (checked with PyTorch's `layer_norm`). Then each of the 32 positions has a learned **knob** (starts at 1) and **shift** (starts at 0): final = squashed × knob + shift. That is 32 + 32 = **64 weights** per layer norm. It rescales each word's vector on its own.
+
+**Where the weights come from, one table at a time.** A table's size is always *rows × numbers going in*: each row makes one number coming out, with one weight per number going in (in the cat example, 2 rows × 2 = 4 weights).
+
+| Part | Calculation | Alice (75 characters) | Alice + Luna (86) |
+|---|---|---:|---:|
+| Token embedding | characters × 32 | 75 × 32 = 2,400 | 86 × 32 = 2,752 |
+| Position embedding | 64 seats × 32 | 2,048 | 2,048 |
+| One head: question, label, message | 3 × (8 rows × 32), no bonus (`bias=False`) | 3 × 256 = 768 | 768 |
+| 4 heads | 4 × 768 | 3,072 | 3,072 |
+| Projection | 32 × 32 + 32 bonus | 1,056 | 1,056 |
+| *Attention, one block* | 3,072 + 1,056 | *4,128* | *4,128* |
+| Thinking layer | (32 × 128 + 128) + (128 × 32 + 32) | 4,224 + 4,128 = 8,352 | 8,352 |
+| 2 layer norms | 2 × (32 + 32) | 128 | 128 |
+| **One block** | 4,128 + 8,352 + 128 | **12,608** | **12,608** |
+| 4 blocks | 4 × 12,608 | 50,432 | 50,432 |
+| Final layer norm | 32 + 32 | 64 | 64 |
+| Output layer | characters × 32 + bonus each | 75 × 32 + 75 = 2,475 | 86 × 32 + 86 = 2,838 |
+| **Total** | | **57,419** | **58,134** |
+
+The match, the softmax, the mix and the adds have no weights: they are plain arithmetic.
+
+> **How do the question, label and message tables learn?** The same loop as the bigram: guess, loss, nudge. The answer ("purred" after "the cat sat on the mat and it") is passed **backwards**, link by link: output layer → the mixed vector ("more animal") → the shares ("cat's message helps, raise cat") → the matches → the question ("look more for cat's label") → the question table. In a made-up example, one such nudge on an untrained question table took cat's share from 12.5% to 44.75%, and *purred* from 73.1% to 97.9%. Nobody told it to look at cat. Every number: [attention in words, Step 9](Attention-in-words.md#step-9-how-training-nudges-the-attention-tables-one-nudge-by-hand). This backwards pass is **backpropagation** (`loss.backward()`).
+
 ## Step 5: The tiny GPT (every upgrade in one script)
 
 ### Algorithm
 
-[`step5_tiny_gpt.py`](step5_tiny_gpt.py) puts all of 4.7 together. It is the same idea as Step 4 (cards, look back, judges), with every upgrade switched on:
+[`step5_tiny_gpt.py`](step5_tiny_gpt.py) puts all of 4.7 together. It is the same idea as Step 4 (vectors, look back, output layer), with every upgrade switched on:
 
 ```
 "…This time Alice wa"  (the last 64 characters)
-  → ID card + seat card (64 seats)                        4.2, 4.3, 4.7d
+  → token embedding + position embedding (64 seats)                        4.2, 4.3, 4.7d
   → dropout                                               4.7f
   → block 1:  rescale → 4 heads look back → blend → add   4.7a, 4.7e
               rescale → thinking layer          → add     4.7b
   → block 2, block 3, block 4 (the same, own tables)      4.7c
-  → rescale → 75 judges → softmax → chances               4.5
+  → rescale → output layer → softmax → probabilities               4.5
 ```
 
 The code has three small classes, each one a box inside the next:
 
 | Class | What it is | Inside it |
 |---|---|---|
-| `Head` | one attention (4.4) | question, label, message tables (32 → 8 each) |
+| `Head` | one attention (4.4) | question (query), label (key), message (value) tables (32 → 8 each) |
 | `Block` | one room (4.7c) | 2 rescales, 4 `Head`s, projection, thinking layer |
-| `TinyGPT` | the whole model | ID cards, seat cards, 4 `Block`s, final rescale, judges |
+| `TinyGPT` | the whole model | token embeddings, position embeddings, 4 `Block`s, final rescale, output layer |
 
 Settings: context 64, D = 32, 4 heads, 4 blocks, dropout 0.1, batch 32, learning rate 0.01, 20,000 rounds.
 
@@ -1893,14 +2017,14 @@ Settings: context 64, D = 32, 4 heads, 4 blocks, dropout 0.1, batch 32, learning
 
 ```
 1. The model: its parts
-  ID cards                      2,400 numbers
-  seat cards                    2,048 numbers
+  token embeddings                      2,400 numbers
+  position embeddings                    2,048 numbers
   per block: heads (q, k, v)    3,072 numbers   × 4 blocks = 12,288
   per block: projection         1,056 numbers   × 4 blocks = 4,224
   per block: thinking layer     8,352 numbers   × 4 blocks = 33,408
   per block: 2 rescales           128 numbers   × 4 blocks = 512
   final rescale                    64 numbers
-  judges                        2,475 numbers
+  output layer                  2,475 numbers
   Total                        57,419 numbers
 
 2. Training: 20,000 rounds × 2,048 questions
@@ -1972,9 +2096,9 @@ model.eval()
 
 ### Step 5 again: Alice + Luna
 
-For post-training, we switched from Alice to the story **Luna and the Magic Garden** ([`data/luna.txt`](../data/luna.txt)). It is 25,645 characters, about 5.6 times smaller than Alice. It also has 11 characters Alice doesn't: straight `"` and `'`, the dash `–`, and the digits `1`, `2`, `4`–`9`. A model can't read characters it has no ID card for, so the Alice model couldn't read Luna. We re-ran Step 5 on **both books**:
+For post-training, we switched from Alice to the story **Luna and the Magic Garden** ([`data/luna.txt`](../data/luna.txt)). It is 25,645 characters, about 5.6 times smaller than Alice. It also has 11 characters Alice doesn't: straight `"` and `'`, the dash `–`, and the digits `1`, `2`, `4`–`9`. A model can't read characters it has no token embedding for, so the Alice model couldn't read Luna. We re-ran Step 5 on **both books**:
 
-- **The vocabulary** is built from both books: 75 → **86** characters. Only the ID-card table and the judges grow: 58,134 learned numbers instead of 57,419.
+- **The vocabulary** is built from both books: 75 → **86** characters. Only the ID-vector table and the output layer grow: 58,134 learned numbers instead of 57,419.
 - **Validation** = the last 10% of Alice, as before. **All of Luna goes into training**, because in Step 6 we ask questions about all of it, including the ending.
 - When copying the story, we removed two invisible things that would have become stray characters: a byte-order mark at the start, and Windows line endings.
 
@@ -1999,7 +2123,7 @@ Luna hoppes,’s no—and which Alice, and lugh two sother! But I pleatly I, wis
 
 - **Alice's val loss is a little worse: 1.546 → 1.579.** The same 58,000 numbers now have to cover two books.
 - **It mixes the books:** *Alice … the Kindnes(s)*, and *Luna … which Alice*. It has one "memory" for both.
-- **A curiosity:** the two texts (starting from `Alice wa` and from `Luna hop`) end up identical after a while. Both use the same marble seed, so once the two contexts give similar chances, the same random pulls pick the same characters, and the texts lock together.
+- **A curiosity:** the two texts (starting from `Alice wa` and from `Luna hop`) end up identical after a while. Both use the same marble seed, so once the two contexts give similar probabilities, the same random pulls pick the same characters, and the texts lock together.
 
 The Alice-only model is kept as `checkpoints/alice/pretrained.pt` (and its fine-tuned version as `checkpoints/alice/finetuned.pt`). Every run is described by a small file in `configs/`: `alice.toml` (Alice only), `luna.toml` (Alice + Luna, the default) and `luna-ctx128.toml` (the same with 128 characters of context, for vLLM). Pick one with `--config`.
 
@@ -2332,7 +2456,7 @@ uv run character/step6_chat.py "Who is Luna?"     # one question, one answer
 Every time you press Enter, it does five things:
 
 0. **Tidies the question** so it looks like the training questions: a capital first letter, a `?` at the end, and **names with their capitals back** (`who is luna` → `Who is Luna?`). All 196 training questions have both, and the model learned "`?` + new line + `Answer: ` → write a short answer". Without them it writes book text instead (real numbers in 7.4, "Why `who is Luna` failed").
-1. **Checks the characters.** The model only knows its 86 characters. Anything else (an emoji, Chinese letters) has no ID card, so `chat()` says so politely instead of crashing. A curly `’` is turned into a straight `'` first, because the Q&A files use the straight one.
+1. **Checks the characters.** The model only knows its 86 characters. Anything else (an emoji, Chinese letters) has no token embedding, so `chat()` says so politely instead of crashing. A curly `’` is turned into a straight `'` first, because the Q&A files use the straight one.
 2. **Wraps your text in the training format:** `Question: <your text>\nAnswer: `. This must be exactly the format it was fine-tuned on, space included (lesson 5 in 6.3).
 3. **Lets the model write**, one character at a time, always its best guess (no marbles), until it writes the blank line.
 4. **Shows only the answer**, not the wrapper.
@@ -2367,9 +2491,9 @@ encode("Who is Luna? 🥕", char_to_id)   →   KeyError: '🥕'
 
 That's why the Q&A and RL files were checked against the vocabulary (6.2, 7.2), and why `chat()` refuses such characters politely (6.4).
 
-**Why we don't just add it during SFT or RL:** a character's ID is a row number in two tables, the ID cards (input) and the judges (output). Adding a character means adding a row to both. That new row starts as random numbers: the model has never seen the character, so it knows nothing about it. It would only learn it from training examples that contain it.
+**Why we don't just add it during SFT or RL:** a character's ID is a row number in two tables, the token embeddings (input) and the output layer (output). Adding a character means adding a row to both. That new row starts as random numbers: the model has never seen the character, so it knows nothing about it. It would only learn it from training examples that contain it.
 
-**If you did add one, it must go at the end, never in sorted order.** Our vocabulary is sorted (Step 1), which is fine *before* training. *After* training, every learned row belongs to an ID: row 24 of the ID-card table is what the model learned about `A`. If you re-sort, the IDs shift and every row now belongs to the wrong character. That's exactly what happened when Luna was added (real numbers):
+**If you did add one, it must go at the end, never in sorted order.** Our vocabulary is sorted (Step 1), which is fine *before* training. *After* training, every learned row belongs to an ID: row 24 of the ID-vector table is what the model learned about `A`. If you re-sort, the IDs shift and every row now belongs to the wrong character. That's exactly what happened when Luna was added (real numbers):
 
 | Character | ID (Alice only) | ID (Alice + Luna, re-sorted) |
 |---|---|---|
@@ -2380,7 +2504,7 @@ That's why the Q&A and RL files were checked against the vocabulary (6.2, 7.2), 
 
 72 of the 75 IDs changed, because the new characters (`" ' 1 2 4–9 –`) were sorted in among the old ones. So the Alice-only model couldn't be reused: we trained Step 5 again from scratch.
 
-The safe way, if a model is already trained: give the new character the next free number (86, 87, …), so no old ID moves; add one new random row to the ID-card table and one new judge; then train on text that uses it. Real libraries do exactly this (`resize_token_embeddings` in Hugging Face).
+The safe way, if a model is already trained: give the new character the next free number (86, 87, …), so no old ID moves; add one new random row to the ID-vector table and one new output row; then train on text that uses it. Real libraries do exactly this (`resize_token_embeddings` in Hugging Face).
 
 **What real LLMs do:**
 - **Nothing is ever unknown.** Their tokenizers (byte-level BPE, as in GPT-2) can fall back to the raw bytes of any text. Every possible byte (256 of them) has its own token, so even an emoji or a new language can always be written, just as several small tokens. (See [Tokenization](Tokenization.md).)
@@ -2466,11 +2590,11 @@ This "compare with the group's average" idea is how **GRPO** works, the RL metho
 |---|---|
 | Best guess, once (Step 6) | 24/49 |
 | Marbles, 8 tries: **at least one** try right | **31/49** |
-| Marbles, 8 tries, but every chance flattened (temperature 1.5) | 11/49 |
+| Marbles, 8 tries, but every probability flattened (temperature 1.5) | 11/49 |
 
 Counted one by one: on **8 questions** the best guess is wrong but at least one try is right. Those are the questions RL can fix: it rewards the right tries until they become the best guess. On **17** none of the 8 tries was right, so RL gets no signal there. (And on 1 question the best guess is right but no marble-pulled try was: marbles add mistakes too.)
 
-The flattened row (temperature 1.5 makes unlikely characters more likely) is much worse: the answers get misspelled, and a misspelled answer scores 0. So we pull marbles with the model's normal chances.
+The flattened row (temperature 1.5 makes unlikely characters more likely) is much worse: the answers get misspelled, and a misspelled answer scores 0. So we pull marbles with the model's normal probabilities.
 
 **This is a real lesson about RL in big models too:** RL mostly *sharpens* what the model can already sometimes do; it rarely teaches something completely new. That's why fine-tuning comes first.
 
@@ -2523,7 +2647,7 @@ Counted one by one, on the RL questions:
 It depends on how it picks the next character:
 
 - **Best guess** (Step 6 and `chat()`): **always the same answer.** It always takes the most likely character, so the same question always gives the same characters.
-- **Pulling marbles** (RL tries): **different answers, often.** Every character is a random pick, weighted by the chances, so one unlucky pick early on sends the answer somewhere else.
+- **Pulling marbles** (RL tries): **different answers, often.** Every character is a random pick, weighted by the probabilities, so one unlucky pick early on sends the answer somewhere else.
 
 Real tries from the fine-tuned model: the same question, 8 tries, asked twice:
 
@@ -2574,7 +2698,7 @@ scores      1      1      0      1      0      0      0      0       average 0.3
 advantages +0.625 +0.625 -0.375 +0.625 -0.375 -0.375 -0.375 -0.375
 ```
 
-**Step 2: for each try, look up the chance the model gave every one of its characters.** This is the same "chance of the right character" as in the loss since Step 3. Only now, "right" means "the character this try actually wrote". Real numbers:
+**Step 2: for each try, look up the probability the model gave every one of its characters.** This is the same "probability of the right character" as in the loss since Step 3. Only now, "right" means "the character this try actually wrote". Real numbers:
 
 ```
 "A faded blue."      A:0.52 ␣:1.00 f:0.97 a:0.93 d:0.97 e:1.00 d:1.00 ␣:0.99 b:0.99 l:0.96 u:0.99 e:1.00 .:0.96 ⏎:1.00 ⏎:1.00
@@ -2585,16 +2709,16 @@ advantages +0.625 +0.625 -0.375 +0.625 -0.375 -0.375 -0.375 -0.375
 
 The whole decision is in the **first character**: `A` 0.52 vs `B` 0.42. After that, each answer is almost certain to finish the way it started.
 
-Multiplying many chances gives tiny numbers, so (as in the loss) we add up their **logs** instead: the **log(chance)** of the whole try. For `A faded blue.` it's −0.91 (e^−0.91 = 0.403).
+Multiplying many probabilities gives tiny numbers, so (as in the loss) we add up their **logs** instead: the **log(probability)** of the whole try. For `A faded blue.` it's −0.91 (e^−0.91 = 0.403).
 
 **Step 3: the RL loss.**
 
 ```
-loss = −(average over the 8 tries of:  advantage × log(chance) of that try)
+loss = −(average over the 8 tries of:  advantage × log(probability) of that try)
 ```
 
-- For a try with a **plus** advantage, lowering the loss means **raising** its log(chance): those characters become more likely.
-- For a try with a **minus** advantage, lowering the loss means **lowering** its log(chance): those characters become less likely.
+- For a try with a **plus** advantage, lowering the loss means **raising** its log(probability): those characters become more likely.
+- For a try with a **minus** advantage, lowering the loss means **lowering** its log(probability): those characters become less likely.
 - The bigger the advantage, the stronger the push. If the advantage is 0, there's no push at all.
 
 So the advantage is like the "right answer" of pretraining, but instead of "this character, 100%", it says "these characters, more" or "these characters, less", and by how much.
@@ -2613,61 +2737,61 @@ So the advantage is like the "right answer" of pretraining, but instead of "this
 
 #### A reminder: softmax and log, the two tools RL uses
 
-**Softmax: scores → chances** (first in Step 3, "1b"). The judges give every character a score. Softmax turns them into chances in two moves:
+**Softmax: logits → probabilities** (first in Step 3, "1b"). The output layer gives every character a logit. Softmax turns them into probabilities in two moves:
 
-1. **Make positive:** e^score. (e = 2.718. A bigger score gives a *much* bigger result.)
-2. **Divide by the total**, so the chances add up to 100%.
+1. **Make positive:** e^logit. (e = 2.718. A bigger logit gives a *much* bigger result.)
+2. **Divide by the total**, so the probabilities add up to 100%.
 
-Real scores for the first character of the answer to "What color is the secret gate?", top 3 of the 86:
+Real logits for the first character of the answer to "What color is the secret gate?", top 3 of the 86:
 
-| Character | Score | Minus the top score | e^that | ÷ total of these 3 (1.875) |
+| Character | Logit | Minus the top logit | e^that | ÷ total of these 3 (1.875) |
 |---|---|---|---|---|
 | A | 18.74 | 0 | 1.000 | 0.533 |
 | B | 18.53 | −0.21 | 0.811 | 0.432 |
 | C | 16.00 | −2.74 | 0.065 | 0.034 |
 
-("Minus the top score" first, to keep the numbers small: it doesn't change the result, because the same factor cancels when dividing.) With all 86 characters included, the real chances are A 0.519, B 0.422, C 0.034: almost the same, because the other 83 are tiny.
+("Minus the top logit" first, to keep the numbers small: it doesn't change the result, because the same factor cancels when dividing.) With all 86 characters included, the real probabilities are A 0.519, B 0.422, C 0.034: almost the same, because the other 83 are tiny.
 
-**The one thing to remember: only the *gap* between scores matters.** A is 0.21 above B, so A is e^0.21 = **1.23×** as likely as B (0.519 ÷ 0.422 = 1.23). A gap of 1 gives 2.7×, a gap of 2 gives 7.4×, and a gap of 0 gives 50/50.
+**The one thing to remember: only the *gap* between logits matters.** A is 0.21 above B, so A is e^0.21 = **1.23×** as likely as B (0.519 ÷ 0.422 = 1.23). A gap of 1 gives 2.7×, a gap of 2 gives 7.4×, and a gap of 0 gives 50/50.
 
-**So a nudge changes chances by changing gaps.** After the one RL nudge in step 7 below, A is 0.834 and B 0.118: A is now 7.07× as likely as B, which means the gap grew from **0.21 to 1.96**. The nudge pushed A's score up and B's down.
+**So a nudge changes probabilities by changing gaps.** After the one RL nudge in step 7 below, A is 0.834 and B 0.118: A is now 7.07× as likely as B, which means the gap grew from **0.21 to 1.96**. The nudge pushed A's logit up and B's down.
 
-**Log: chances → something we can add up.** The log of a chance is always 0 or below:
+**Log: probabilities → something we can add up.** The log of a probability is always 0 or below:
 
-| Chance | 1 (sure) | 0.9 | 0.5 | 0.1 | 0.01 |
+| Probability | 1 (sure) | 0.9 | 0.5 | 0.1 | 0.01 |
 |---|---|---|---|---|---|
 | log | 0 | −0.105 | −0.693 | −2.303 | −4.605 |
 
-Two reasons to use it: logs of the characters **add up** to the log of the whole answer (instead of multiplying tiny numbers), and the loss since Step 3 is exactly −log(chance of the right character). In RL, "log(chance) of a try" is just that, added up over the try's characters.
+Two reasons to use it: logs of the characters **add up** to the log of the whole answer (instead of multiplying tiny numbers), and the loss since Step 3 is exactly −log(probability of the right character). In RL, "log(probability) of a try" is just that, added up over the try's characters.
 
 #### Where every number comes from (a full walkthrough, real numbers)
 
 **1. The scores and the average.** The score-checker compares each try with `A faded blue.`: 3 tries match, so 3 ones and 5 zeros. Average = 3 ÷ 8 = **0.375**. Advantage = score − average: right tries 1 − 0.375 = **+0.625**, wrong ones 0 − 0.375 = **−0.375**.
 
-**2. The chance of one character: 0.52 for `A`.** This is exactly Step 3/4. The model reads `Question: What color is the secret gate?\nAnswer: `, and the 86 judges each give a score. Softmax turns scores into chances: chance = e^score ÷ (sum of e^score of all 86).
+**2. The probability of one character: 0.52 for `A`.** This is exactly Step 3/4. The model reads `Question: What color is the secret gate?\nAnswer: `, and the 86 output rows each give a logit. Softmax turns logits into probabilities: probability = e^logit ÷ (sum of e^logit of all 86).
 
 ```
-'A': score 18.74 → chance 0.519
-'B': score 18.53 → chance 0.422
-'C': score 16.00 → chance 0.034
+'A': logit 18.74 → probability 0.519
+'B': logit 18.53 → probability 0.422
+'C': logit 16.00 → probability 0.034
 ```
 
-For the next character, the model reads the prompt **plus** `A`, and so on. So every character of a try gets its own chance.
+For the next character, the model reads the prompt **plus** `A`, and so on. So every character of a try gets its own probability.
 
-**3. The chance of the whole try: 0.403.** Multiply the chances of all its characters. Multiplying many numbers below 1 gets tiny fast, so instead we add up their logs (log turns × into +). This is the same log as in the loss since Step 3:
+**3. The probability of the whole try: 0.403.** Multiply the probabilities of all its characters. Multiplying many numbers below 1 gets tiny fast, so instead we add up their logs (log turns × into +). This is the same log as in the loss since Step 3:
 
 ```
 char   A      ␣      f      a      d      e      d      ␣      b      l      u      e      .      ⏎      ⏎
-chance 0.519  0.997  0.974  0.929  0.971  0.999  0.999  0.990  0.995  0.957  0.987  0.998  0.960  0.999  0.999
+probability 0.519  0.997  0.974  0.929  0.971  0.999  0.999  0.990  0.995  0.957  0.987  0.998  0.960  0.999  0.999
 log   −0.657 −0.003 −0.026 −0.074 −0.030 −0.001 −0.001 −0.010 −0.005 −0.044 −0.013 −0.002 −0.041 −0.001 −0.001
-sum of logs = −0.909      e^−0.909 = 0.403  (the whole try's chance)
+sum of logs = −0.909      e^−0.909 = 0.403  (the whole try's probability)
 ```
 
-That −0.909 is the try's **log(chance)**: "the log *of* the chance" (log(0.403) = −0.909), not "log minus chance". A log(chance) is always 0 or below: 0 means "100% sure", and very negative means "very unlikely".
+That −0.909 is the try's **log(probability)**: "the log *of* the probability" (log(0.403) = −0.909), not "log minus probability". A log(probability) is always 0 or below: 0 means "100% sure", and very negative means "very unlikely".
 
-**4. The loss: −1.903.** Multiply each try's advantage by its log(chance), then average, then flip the sign:
+**4. The loss: −1.903.** Multiply each try's advantage by its log(probability), then average, then flip the sign:
 
-| Try | Text | Score | Advantage | log(chance) | Advantage × log(chance) |
+| Try | Text | Score | Advantage | log(probability) | Advantage × log(probability) |
 |---|---|---|---|---|---|
 | 1, 2, 4 | A faded blue. | 1 | +0.625 | −0.91 | −0.568 each |
 | 3, 5, 7, 8 | Behind a curtain of climbing roses. | 0 | −0.375 | −1.49 | +0.559 each |
@@ -2678,33 +2802,33 @@ Average = 15.224 ÷ 8 = 1.903. Loss = −1.903.
 
 **5. Why lowering this loss does the right thing.** As always, training changes the numbers to make the loss *lower*:
 
-- Right try: 0.625 × (log(chance)). To make the loss lower, the term must go *up*, so the log(chance) must go up (toward 0): `A faded blue.` becomes more likely.
-- Wrong try: −0.375 × (log(chance)). To make the loss lower, this term must go up too, but the minus flips it: the log(chance) must go *down*: `Behind a curtain…` becomes less likely.
+- Right try: 0.625 × (log(probability)). To make the loss lower, the term must go *up*, so the log(probability) must go up (toward 0): `A faded blue.` becomes more likely.
+- Wrong try: −0.375 × (log(probability)). To make the loss lower, this term must go up too, but the minus flips it: the log(probability) must go *down*: `Behind a curtain…` becomes less likely.
 
 So "lower the loss" means "more of the right tries, less of the wrong ones", and the advantage sets how hard each one pulls.
 
-**6. `loss.backward()`: a direction for every number.** For each of the 58,134 numbers, PyTorch works out which way, and how strongly, it would raise the loss (the **gradient**, Step 3). Real, the first 4 numbers of the judges for `A` and `B`:
+**6. `loss.backward()`: a direction for every number.** For each of the 58,134 numbers, PyTorch works out which way, and how strongly, it would raise the loss (the **gradient**, Step 3). Real, the first 4 numbers of the output rows for `A` and `B`:
 
 ```
-judge 'A': numbers [−0.0507, 0.3122, 0.5456, 0.3363]   direction [+0.459, −0.356, +0.120, −0.143]
-judge 'B': numbers [−0.1623, 0.5104, −0.4007, 0.8819]   direction [−0.459, +0.356, −0.120, +0.143]
+row 'A':   numbers [−0.0507, 0.3122, 0.5456, 0.3363]   direction [+0.459, −0.356, +0.120, −0.143]
+row 'B':   numbers [−0.1623, 0.5104, −0.4007, 0.8819]   direction [−0.459, +0.356, −0.120, +0.143]
 ```
 
 The directions for `A` and `B` are exact opposites: whatever helps `A` hurts `B`, which is the choice this question is about.
 
-**7. `optimizer.step()`: move every number a little the other way.** On this first nudge, the optimizer (AdamW) moves **every number by about the nudge size**, against its direction. Measured: the median move was **0.000300**, the largest 0.000319, with a nudge size of 0.0003. Judge `A`'s first number had direction +0.459, so it moved *down*: −0.0507 → −0.0510.
+**7. `optimizer.step()`: move every number a little the other way.** On this first nudge, the optimizer (AdamW) moves **every number by about the nudge size**, against its direction. Measured: the median move was **0.000300**, the largest 0.000319, with a nudge size of 0.0003. Output row `A`'s first number had direction +0.459, so it moved *down*: −0.0507 → −0.0510.
 
 Tiny moves, but in 58,134 numbers at once, all chosen to help:
 
 ```
 first character   'A' 0.519 → 0.834    'B' 0.422 → 0.118
-'A faded blue.'   log(chance) −0.909 → −0.418   whole chance 0.403 → 0.658
+'A faded blue.'   log(probability) −0.909 → −0.418   whole probability 0.403 → 0.658
 loss              −1.903 → −2.456
 ```
 
-**8. The nudge-size table.** The same step, starting again from the same fine-tuned model each time, with the nudge size set to 0.003, 0.0003 and 0.00003. After each step, we measure the chances of both answers again (step 3). With 0.003, every number moves about 0.003: 10× more. That's enough to wipe out `Behind a curtain…` everywhere, including for "Where is the gate hidden?", where it is the right answer.
+**8. The nudge-size table.** The same step, starting again from the same fine-tuned model each time, with the nudge size set to 0.003, 0.0003 and 0.00003. After each step, we measure the probabilities of both answers again (step 3). With 0.003, every number moves about 0.003: 10× more. That's enough to wipe out `Behind a curtain…` everywhere, including for "Where is the gate hidden?", where it is the right answer.
 
-**Something the numbers show: one silly try dominates.** Try 6 (`Behind a cursies⏎fadenth…`) contributes +14.7 of the +15.2 total. It was already almost impossible (chance 0.00000000000000001), yet the loss works hardest on pushing it down even further: the log of a tiny chance is a big negative number. That's wasted effort, and one reason real RL methods add brakes (clipping), or average per character instead of per try. We'll watch for it in 7.3.
+**Something the numbers show: one silly try dominates.** Try 6 (`Behind a cursies⏎fadenth…`) contributes +14.7 of the +15.2 total. It was already almost impossible (probability 0.00000000000000001), yet the loss works hardest on pushing it down even further: the log of a tiny probability is a big negative number. That's wasted effort, and one reason real RL methods add brakes (clipping), or average per character instead of per try. We'll watch for it in 7.3.
 
 
 #### The same walkthrough, every calculation shown
@@ -2730,9 +2854,9 @@ Average = (1 + 1 + 0 + 1 + 0 + 0 + 0 + 0) ÷ 8 = 3 ÷ 8 = **0.375**
 
 ##### Table 2: softmax for the first character
 
-The model reads `Question: What color is the secret gate?\nAnswer: ` and its 86 judges each give a score. (Gap first, so the e^ numbers stay small; it gives the same chances.)
+The model reads `Question: What color is the secret gate?\nAnswer: ` and its 86 output rows each give a logit. (Gap first, so the e^ numbers stay small; it gives the same probabilities.)
 
-| Character | Score | Gap = score − top score | e^gap | Chance = e^gap ÷ total |
+| Character | Logit | Gap = logit − top logit | e^gap | Probability = e^gap ÷ total |
 |---|---|---|---|---|
 | A | 18.739 | 18.739 − 18.739 = 0.000 | e^0.000 = 1.0000 | 1.0000 ÷ 1.9283 = **0.519** |
 | B | 18.533 | 18.533 − 18.739 = -0.206 | e^-0.206 = 0.8139 | 0.8139 ÷ 1.9283 = **0.422** |
@@ -2743,19 +2867,19 @@ The model reads `Question: What color is the secret gate?\nAnswer: ` and its 86 
 
 Total = 1.0000 + 0.8139 + 0.0648 + 0.0184 + 0.0156 + 0.0156 = **1.9283**
 
-##### Table 2b: where the scores in Table 2 come from
+##### Table 2b: where the logits in Table 2 come from
 
-Each score is made by one **judge** (Step 4.5), with a "multiply and add" calculation:
+Each logit is made by one **output row** (Step 4.5), with a "multiply and add" calculation:
 
-1. The model reads the 49 characters of `Question: What color is the secret gate?⏎Answer: `. Each character gets its ID card plus its seat card (Step 4), and they pass through the 4 blocks (Step 5) and the final layer norm.
-2. What comes out at the **last seat** (the space after `Answer:`) is a **card of 32 numbers**: everything the model has worked out about "what comes next".
-3. Each of the 86 judges has its own **weights**: 32 learned numbers, plus 1 bonus number (the bias). Its score = (card number 1 × weight 1) + (card number 2 × weight 2) + … + (card number 32 × weight 32) + bonus.
+1. The model reads the 49 characters of `Question: What color is the secret gate?⏎Answer: `. Each character gets its token embedding plus its position embedding (Step 4), and they pass through the 4 blocks (Step 5) and the final layer norm.
+2. What comes out at the **last seat** (the space after `Answer:`) is a **vector of 32 numbers**: everything the model has worked out about "what comes next".
+3. Each of the 86 output rows has its own **weights**: 32 learned numbers, plus 1 bonus number (the bias). Its logit = (vector number 1 × weight 1) + (vector number 2 × weight 2) + … + (vector number 32 × weight 32) + bonus.
 
-The **card is the same** for every judge; **only the weights differ**. Real numbers:
+The **vector is the same** for every output row; **only the weights differ**. Real numbers:
 
-##### Judge A: score = card · judge A's weights + bonus
+##### Output row A: logit = vector · row A's weights + bonus
 
-| # | Card number | Judge A weight | Card × weight |
+| # | Vector number | Row A weight | Vector × weight |
 |---|---|---|---|
 | 1 | -1.960 | -0.051 | -1.960 × -0.051 = 0.099 |
 | 2 | 1.518 | 0.312 | 1.518 × 0.312 = 0.474 |
@@ -2791,12 +2915,12 @@ The **card is the same** for every judge; **only the weights differ**. Real numb
 | 32 | -0.666 | 0.723 | -0.666 × 0.723 = -0.481 |
 
 Sum of the 32 products = **18.998**  
-Score = 18.998 + bonus (-0.259) = **18.739** (the model itself gives 18.739)
+Logit = 18.998 + bonus (-0.259) = **18.739** (the model itself gives 18.739)
 
 
-##### Judge B: score = card · judge B's weights + bonus
+##### Output row B: logit = vector · row B's weights + bonus
 
-| # | Card number | Judge B weight | Card × weight |
+| # | Vector number | Row B weight | Vector × weight |
 |---|---|---|---|
 | 1 | -1.960 | -0.162 | -1.960 × -0.162 = 0.318 |
 | 2 | 1.518 | 0.510 | 1.518 × 0.510 = 0.775 |
@@ -2832,15 +2956,15 @@ Score = 18.998 + bonus (-0.259) = **18.739** (the model itself gives 18.739)
 | 32 | -0.666 | -0.089 | -0.666 × -0.089 = 0.059 |
 
 Sum of the 32 products = **19.168**  
-Score = 19.168 + bonus (-0.635) = **18.533** (the model itself gives 18.533)
+Logit = 19.168 + bonus (-0.635) = **18.533** (the model itself gives 18.533)
 
-**Why A ends up 0.206 above B:** both judges like card number 27 (3.912): A gets 3.771 from it, B 7.062. But A gets more from numbers 6, 28 and 24 (3.085 vs 2.130, 2.208 vs −0.256, 1.473 vs −1.774). After all 32 products, A's sum is 18.998 and B's 19.168. Then the bonus decides it: A −0.259, B −0.635. So 18.739 vs 18.533.
+**Why A ends up 0.206 above B:** both rows like vector number 27 (3.912): A gets 3.771 from it, B 7.062. But A gets more from numbers 6, 28 and 24 (3.085 vs 2.130, 2.208 vs −0.256, 1.473 vs −1.774). After all 32 products, A's sum is 18.998 and B's 19.168. Then the bonus decides it: A −0.259, B −0.635. So 18.739 vs 18.533.
 
-**What training changes:** the weights, the bonuses, and everything before them that makes the card (ID cards, seat cards, the 4 blocks). The RL nudge in this section changed all of them a little, so that judge A's score rose compared with judge B's.
+**What training changes:** the weights, the bonuses, and everything before them that makes the vector (token embeddings, position embeddings, the 4 blocks). The RL nudge in this section changed all of them a little, so that row A's logit rose compared with row B's.
 
-##### What are the 86 judges, and why 86?
+##### What are the 86 output rows, and why 86?
 
-**One judge per character the model can write.** The model's job is always "which character comes next?", so it needs one score for every possible answer. The possible answers are the **vocabulary**: every different character found in the two books (Step 1). Alice has 75, and Luna adds 11 more (`" ' 1 2 4 5 6 7 8 9 –`), so 75 + 11 = **86**.
+**One output row per character the model can write.** The model's job is always "which character comes next?", so it needs one logit for every possible answer. The possible answers are the **vocabulary**: every different character found in the two books (Step 1). Alice has 75, and Luna adds 11 more (`" ' 1 2 4 5 6 7 8 9 –`), so 75 + 11 = **86**.
 
 All 86, with their IDs (sorted by the computer's character code, as in Step 1):
 
@@ -2853,20 +2977,20 @@ All 86, with their IDs (sorted by the computer's character code, as in Step 1):
 79:ù  80:–  81:—  82:‘  83:’  84:“  85:”
 ```
 
-Judge number 24 scores `A`, judge 25 scores `B`, and so on.
+Row number 24 gives the logit for `A`, row 25 for `B`, and so on.
 
-**In the code** it's one line in `step5_tiny_gpt.py`: `nn.Linear(32, 86)`, a table of 86 judges × 32 weights, plus 86 bonuses: 86 × 32 + 86 = 2,752 + 86 = **2,838** learned numbers.
+**In the code** it's one line in `step5_tiny_gpt.py`: `nn.Linear(32, 86)`, a table of 86 rows × 32 weights, plus 86 bonuses: 86 × 32 + 86 = 2,752 + 86 = **2,838** learned numbers.
 
 **What follows from "only 86":**
-- It can never write a character outside the 86, like `🥕`, `é` or Chinese characters. There is no judge for it.
-- It can't read one either: there's no ID card for it. That's why `chat()` refuses them (6.4).
-- If the books changed, the vocabulary would change, and the judges would no longer match: the model would have to be trained again (Step 5 again: Alice + Luna).
+- It can never write a character outside the 86, like `🥕`, `é` or Chinese characters. There is no output row for it.
+- It can't read one either: there's no token embedding for it. That's why `chat()` refuses them (6.4).
+- If the books changed, the vocabulary would change, and the output layer would no longer match: the model would have to be trained again (Step 5 again: Alice + Luna).
 
-**In big models**, a judge is one per **token**, not per character. GPT-2 has 50,257 tokens, so 50,257 judges, each one a whole word or a piece of a word (see [Tokenization](Tokenization.md)).
+**In big models**, the output layer has one row per **token**, not per character. GPT-2 has 50,257 tokens, so 50,257 output rows, each one for a whole word or a piece of a word (see [Tokenization](Tokenization.md)).
 
 ##### Table 3.1: 'A faded blue.', character by character
 
-| # | Character | Chance (softmax, as Table 2) | log(chance) |
+| # | Character | Probability (softmax, as Table 2) | log(probability) |
 |---|---|---|---|
 | 1 | A | 0.519 | log(0.519) = -0.657 |
 | 2 | ␣ | 0.997 | log(0.997) = -0.003 |
@@ -2884,12 +3008,12 @@ Judge number 24 scores `A`, judge 25 scores `B`, and so on.
 | 14 | ⏎ | 0.999 | log(0.999) = -0.001 |
 | 15 | ⏎ | 0.999 | log(0.999) = -0.001 |
 
-log(chance of the whole try) = (-0.657) + (-0.003) + (-0.026) + (-0.074) + (-0.030) + (-0.001) + (-0.001) + (-0.010) + (-0.005) + (-0.044) + (-0.013) + (-0.002) + (-0.041) + (-0.001) + (-0.001) = **-0.909**  
-Chance of the whole try = e^-0.909 = **0.403**
+log(probability of the whole try) = (-0.657) + (-0.003) + (-0.026) + (-0.074) + (-0.030) + (-0.001) + (-0.001) + (-0.010) + (-0.005) + (-0.044) + (-0.013) + (-0.002) + (-0.041) + (-0.001) + (-0.001) = **-0.909**  
+Probability of the whole try = e^-0.909 = **0.403**
 
 ##### Table 3.2: 'Behind a curtain of climbing roses.', character by character
 
-| # | Character | Chance (softmax, as Table 2) | log(chance) |
+| # | Character | Probability (softmax, as Table 2) | log(probability) |
 |---|---|---|---|
 | 1 | B | 0.422 | log(0.422) = -0.863 |
 | 2 | e | 0.992 | log(0.992) = -0.008 |
@@ -2929,12 +3053,12 @@ Chance of the whole try = e^-0.909 = **0.403**
 | 36 | ⏎ | 0.991 | log(0.991) = -0.009 |
 | 37 | ⏎ | 0.995 | log(0.995) = -0.005 |
 
-log(chance of the whole try) = (-0.863) + (-0.008) + (-0.004) + (-0.030) + (-0.006) + (-0.021) + (-0.038) + (-0.019) + (-0.052) + (-0.000) + (-0.002) + (-0.005) + (-0.027) + (-0.008) + (-0.015) + (-0.001) + (-0.004) + (-0.001) + (-0.004) + (-0.010) + (-0.001) + (-0.018) + (-0.022) + (-0.016) + (-0.009) + (-0.001) + (-0.010) + (-0.039) + (-0.013) + (-0.100) + (-0.046) + (-0.020) + (-0.010) + (-0.003) + (-0.053) + (-0.009) + (-0.005) = **-1.491**  
-Chance of the whole try = e^-1.491 = **0.225**
+log(probability of the whole try) = (-0.863) + (-0.008) + (-0.004) + (-0.030) + (-0.006) + (-0.021) + (-0.038) + (-0.019) + (-0.052) + (-0.000) + (-0.002) + (-0.005) + (-0.027) + (-0.008) + (-0.015) + (-0.001) + (-0.004) + (-0.001) + (-0.004) + (-0.010) + (-0.001) + (-0.018) + (-0.022) + (-0.016) + (-0.009) + (-0.001) + (-0.010) + (-0.039) + (-0.013) + (-0.100) + (-0.046) + (-0.020) + (-0.010) + (-0.003) + (-0.053) + (-0.009) + (-0.005) = **-1.491**  
+Probability of the whole try = e^-1.491 = **0.225**
 
 ##### Table 3.3: 'Behind a cursies\nfadenth specions,', character by character
 
-| # | Character | Chance (softmax, as Table 2) | log(chance) |
+| # | Character | Probability (softmax, as Table 2) | log(probability) |
 |---|---|---|---|
 | 1 | B | 0.422 | log(0.422) = -0.863 |
 | 2 | e | 0.992 | log(0.992) = -0.008 |
@@ -2971,12 +3095,12 @@ Chance of the whole try = e^-1.491 = **0.225**
 | 33 | s | 0.670 | log(0.670) = -0.401 |
 | 34 | , | 0.184 | log(0.184) = -1.693 |
 
-log(chance of the whole try) = (-0.863) + (-0.008) + (-0.004) + (-0.030) + (-0.006) + (-0.021) + (-0.038) + (-0.019) + (-0.052) + (-0.000) + (-0.002) + (-0.005) + (-6.105) + (-1.202) + (-0.448) + (-1.546) + (-4.702) + (-1.455) + (-0.757) + (-1.602) + (-0.002) + (-0.671) + (-0.308) + (-5.015) + (-0.878) + (-3.383) + (-3.497) + (-0.401) + (-0.753) + (-2.363) + (-0.870) + (-0.080) + (-0.401) + (-1.693) = **-39.179**  
-Chance of the whole try = e^-39.179 = **9.66e-18**
+log(probability of the whole try) = (-0.863) + (-0.008) + (-0.004) + (-0.030) + (-0.006) + (-0.021) + (-0.038) + (-0.019) + (-0.052) + (-0.000) + (-0.002) + (-0.005) + (-6.105) + (-1.202) + (-0.448) + (-1.546) + (-4.702) + (-1.455) + (-0.757) + (-1.602) + (-0.002) + (-0.671) + (-0.308) + (-5.015) + (-0.878) + (-3.383) + (-3.497) + (-0.401) + (-0.753) + (-2.363) + (-0.870) + (-0.080) + (-0.401) + (-1.693) = **-39.179**  
+Probability of the whole try = e^-39.179 = **9.66e-18**
 
 ##### Table 4: the loss
 
-| Try | Text | Advantage (Table 1) | log(chance) (Table 3) | Advantage × log(chance) |
+| Try | Text | Advantage (Table 1) | log(probability) (Table 3) | Advantage × log(probability) |
 |---|---|---|---|---|
 | 1 | 'A faded blue.' | +0.625 | -0.909 | +0.625 × (-0.909) = **-0.568** |
 | 2 | 'A faded blue.' | +0.625 | -0.909 | +0.625 × (-0.909) = **-0.568** |
@@ -2998,7 +3122,7 @@ Real RL protects against this in three ways, and we'll use the first two:
 
 1. **Small nudges:** 10× smaller than fine-tuning (0.0003) or less.
 2. **Many questions per round:** if "Where is the gate hidden?" is in the same round, its right tries push `Behind a curtain…` back up, *for that question*. Averaged over many questions, the model learns "which answer for which question", not just "this answer is bad".
-3. **"Don't move too far" brakes:** PPO and GRPO cap how much a try's chance may change in one round (**clipping**), and many runs also add a penalty for drifting away from the starting model (a **KL penalty**). Step 7.3 starts without these, and we'll see if we need them.
+3. **"Don't move too far" brakes:** PPO and GRPO cap how much a try's probability may change in one round (**clipping**), and many runs also add a penalty for drifting away from the starting model (a **KL penalty**). Step 7.3 starts without these, and we'll see if we need them.
 
 ### 7.3 RL: the real runs
 
@@ -3006,8 +3130,8 @@ Real RL protects against this in three ways, and we'll use the first two:
 
 Two versions of the RL loss, to fix the problem seen in 7.2 (one silly try contributed 14.7 of the 15.2 total):
 
-- **"sum"**: exactly the walkthrough: advantage × (log(chance) of each character, **added up**).
-- **"mean"**: advantage × (log(chance) of each character, **averaged**). A 34-character silly try then counts like a 15-character one. GRPO does the same.
+- **"sum"**: exactly the walkthrough: advantage × (log(probability) of each character, **added up**).
+- **"mean"**: advantage × (log(probability) of each character, **averaged**). A 34-character silly try then counts like a 15-character one. GRPO does the same.
 
 **Run "sum"** (real output):
 
@@ -3181,9 +3305,9 @@ Each question is ✓ or ✗ for the fine-tuned model, then ✓ or ✗ for the RL
 
 #### 4. One question, character by character: "What color is the secret gate?"
 
-The right answer is `A faded blue.` + the blank line (`\n\n`): 13 + 2 = **15 characters**. For each character, we give the model the question and the right characters before it, and read off the chance it gives the right next character (softmax over the 86 judges). ✓ = it's the model's top pick, so the best guess writes it.
+The right answer is `A faded blue.` + the blank line (`\n\n`): 13 + 2 = **15 characters**. For each character, we give the model the question and the right characters before it, and read off the probability it gives the right next character (softmax over the 86 output rows). ✓ = it's the model's top pick, so the best guess writes it.
 
-| # | Char | pretrained chance | log(chance) | fine-tuned chance | log(chance) | RL chance | log(chance) |
+| # | Char | pretrained probability | log(probability) | fine-tuned probability | log(probability) | RL probability | log(probability) |
 |---|---|---|---|---|---|---|---|
 | 1 | `A` | 0.0108 ✗ | log(0.0108) = −4.528 | 0.5186 ✓ | log(0.5186) = −0.657 | 0.7544 ✓ | log(0.7544) = −0.282 |
 | 2 | space | 0.0240 ✗ | log(0.0240) = −3.730 | 0.9965 ✓ | log(0.9965) = −0.004 | 0.9968 ✓ | log(0.9968) = −0.003 |
@@ -3203,7 +3327,7 @@ The right answer is `A faded blue.` + the blank line (`\n\n`): 13 + 2 = **15 cha
 
 How each model's 15 numbers become one score (the script's sums use the unrounded logs):
 
-| Model | Sum of the 15 log(chance) | ÷ 15 = average log(chance) | e^average = "typical chance per character" | Top pick every time? |
+| Model | Sum of the 15 log(probability) | ÷ 15 = average log(probability) | e^average = "typical probability per character" | Top pick every time? |
 |---|---|---|---|---|
 | pretrained | −43.060 | −43.060 ÷ 15 = −2.871 | e^−2.871 = 0.0567 (about 6%) | no: only 4 of 15 (`e`, the space, both `\n`) |
 | fine-tuned | −0.909 | −0.909 ÷ 15 = −0.061 | e^−0.061 = 0.9412 (94%) | yes, 15 of 15 |
@@ -3211,9 +3335,9 @@ How each model's 15 numbers become one score (the script's sums use the unrounde
 
 What this shows:
 
-- **Pretrained:** d gets 0.0053 (½%): no idea the answer is "A faded blue". Only common book patterns (`e` after `fad`, a space after a word, line breaks) get a decent chance.
+- **Pretrained:** d gets 0.0053 (½%): no idea the answer is "A faded blue". Only common book patterns (`e` after `fad`, a space after a word, line breaks) get a decent probability.
 - **Fine-tuned:** already right, but the first character is shaky: `A` gets only 0.5186 (52%). With marbles (temperature 1), about 48% of its tries (1 − 0.5186 = 0.4814) start with something else, so they score 0.
-- **RL:** the same answer, more certain: `A` 0.5186 → 0.7544 (+0.2358), `l` 0.9572 → 0.9842. That's exactly what RL's nudge does: tries that scored above the group average get their log(chance) pushed up, so the right characters become more likely. **RL changed no words here; it made the right answer more sure.**
+- **RL:** the same answer, more certain: `A` 0.5186 → 0.7544 (+0.2358), `l` 0.9572 → 0.9842. That's exactly what RL's nudge does: tries that scored above the group average get their log(probability) pushed up, so the right characters become more likely. **RL changed no words here; it made the right answer more sure.**
 
 #### Chat with the RL model
 
@@ -3232,7 +3356,7 @@ Real answers, the same three questions to both:
 
 #### Why `who is Luna` failed: one missing `?`
 
-Typed into `step6_chat.py --rl` **before** the tidy-up step existed, the questions `what opens the secret gate` and `who is Luna` gave book text ("she had not the time…", "seeds for his family's winter storage."). Here is the RL model's chance for the **first character** of the answer, real numbers:
+Typed into `step6_chat.py --rl` **before** the tidy-up step existed, the questions `what opens the secret gate` and `who is Luna` gave book text ("she had not the time…", "seeds for his family's winter storage."). Here is the RL model's probability for the **first character** of the answer, real numbers:
 
 | Typed | 1st pick | 2nd pick | 3rd pick | Best-guess answer |
 |---|---|---|---|---|
@@ -3276,7 +3400,7 @@ Checked on all 343 questions, typed in lowercase without the `?`: `tidy()` gives
 |---|---|---|---|
 | Data | raw books | questions + right answers | questions + a score-checker (answers only for scoring) |
 | What the model sees as "right" | the next character of the book | the answer we wrote | its own tries that scored 1 |
-| Loss | −log(chance of the next book character) | the same, on the answer characters only | −(advantage × average log(chance) of the try) |
+| Loss | −log(probability of the next book character) | the same, on the answer characters only | −(advantage × average log(probability) of the try) |
 | Learning rate | 0.01 | 0.003 | 0.0003 |
 | Result here | writes book-like text, can't answer | 175/196 trained, 24/49 new wordings | 52 → 72 of 98 practised, 23/49 new wordings |
 | Real LLMs | trillions of words: knowledge and language | thousands of chats: the assistant format | maths, code, checkable tasks: reasoning gets sharper |

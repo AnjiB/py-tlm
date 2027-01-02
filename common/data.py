@@ -58,3 +58,14 @@ def split_books(books: list[str], encode: Callable[[str], list[int]]) -> tuple[t
     first_train, val_data = split_data(first)
     rest = [torch.tensor(encode("\n\n" + b), dtype=torch.long) for b in books[1:]]
     return torch.cat([first_train, *rest]), val_data
+
+
+def split_books_text(books: list[str], encode: Callable[[str], list[int]]) -> tuple[torch.Tensor, torch.Tensor]:
+    """Like split_books, but the 90 / 10 line is drawn on the TEXT (by characters), then each part is encoded.
+
+    For tokenizers whose pieces are learned from the training text (BPE): the held-back 10% is
+    then exactly the text the tokenizer never saw.
+    """
+    cut = int(len(books[0]) * TRAIN_SHARE)
+    train_text = "\n\n".join([books[0][:cut], *books[1:]])
+    return torch.tensor(encode(train_text), dtype=torch.long), torch.tensor(encode(books[0][cut:]), dtype=torch.long)

@@ -1,14 +1,14 @@
-"""The tiny GPT: ID card + seat card → 4 blocks → rescale → judges.
+"""The tiny GPT: token embedding + position embedding → 4 blocks → rescale → output layer.
 
 Built step by step in character/README.md (steps 4 and 5). The same model works for any
-tokenizer: it only needs the vocabulary size (how many judges) and the context length
-(how many seat cards).
+tokenizer: it only needs the vocabulary size (how many output rows) and the context length
+(how many position embeddings).
 
-  A. ID card + seat card                       (4.2, 4.3)
+  A. token embedding + position embedding                       (4.2, 4.3)
   B. 4 blocks, each one:                       (4.7c stacking)
-       rescale → 4 heads look back and borrow → add to card     (4.7a heads, 4.7e layer norm)
-       rescale → thinking layer                → add to card     (4.7b, 4.7e)
-  C. rescale → judges (one per token) → scores                   (4.5)
+       rescale → 4 heads look back and borrow → add to vector     (4.7a heads, 4.7e layer norm)
+       rescale → thinking layer                → add to vector     (4.7b, 4.7e)
+  C. rescale → output layer (one row per token) → logits      (4.5)
   Dropout switches off 10% of the numbers in training rounds    (4.7f)
 """
 
@@ -19,9 +19,9 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-D = 32                  # numbers on each card
+D = 32                  # numbers on each vector
 HEADS = 4               # attentions per block: each brings back D ÷ HEADS = 8 numbers
-BLOCKS = 4              # rooms the cards walk through
+BLOCKS = 4              # rooms the vectors walk through
 THINK = 4 * D           # detectors in each thinking layer (128)
 DROPOUT = 0.1           # share of numbers switched off in each training round
 
@@ -37,9 +37,9 @@ class Head(nn.Module):
         self.label = nn.Linear(D, size, bias=False)
         self.message = nn.Linear(D, size, bias=False)
 
-    def forward(self, cards: torch.Tensor) -> torch.Tensor:
-        seats = cards.shape[1]
-        q, k, v = self.question(cards), self.label(cards), self.message(cards)
+    def forward(self, vectors: torch.Tensor) -> torch.Tensor:
+        seats = vectors.shape[1]
+        q, k, v = self.question(vectors), self.label(vectors), self.message(vectors)
         match = q @ k.transpose(-2, -1) / math.sqrt(q.shape[-1])
         allowed = torch.tril(torch.ones(seats, seats)) == 1      # look back only
         match = match.masked_fill(~allowed, float("-inf"))
@@ -64,15 +64,15 @@ class Block(nn.Module):
         )
         self.drop = nn.Dropout(DROPOUT)
 
-    def forward(self, cards: torch.Tensor) -> torch.Tensor:
-        readable = self.rescale1(cards)
+    def forward(self, vectors: torch.Tensor) -> torch.Tensor:
+        readable = self.rescale1(vectors)
         reports = torch.cat([head(readable) for head in self.heads], dim=-1)   # 4 × 8 → 32
-        cards = cards + self.drop(self.projection(reports))
-        return cards + self.thinking(self.rescale2(cards))
+        vectors = vectors + self.drop(self.projection(reports))
+        return vectors + self.thinking(self.rescale2(vectors))
 
 
 class TinyGPT(nn.Module):
-    """ID card + seat card → BLOCKS rooms → rescale → judges."""
+    """token embedding + position embedding → BLOCKS rooms → rescale → output layer."""
 
     def __init__(self, vocab_size: int, context_length: int = 64) -> None:
         super().__init__()
@@ -81,20 +81,20 @@ class TinyGPT(nn.Module):
         self.position_table = nn.Embedding(context_length, D)
         self.blocks = nn.ModuleList([Block() for _ in range(BLOCKS)])
         self.rescale_final = nn.LayerNorm(D)
-        self.judges = nn.Linear(D, vocab_size)
+        self.output_layer = nn.Linear(D, vocab_size)
         self.drop = nn.Dropout(DROPOUT)
 
     def forward(self, ids: torch.Tensor) -> torch.Tensor:
-        """ids: (batch, seats) → scores: (batch, seats, vocab_size)."""
+        """ids: (batch, seats) → logits: (batch, seats, vocab_size)."""
         seats = ids.shape[1]
-        cards = self.drop(self.token_table(ids) + self.position_table(torch.arange(seats)))
+        vectors = self.drop(self.token_table(ids) + self.position_table(torch.arange(seats)))
         for block in self.blocks:
-            cards = block(cards)
-        return self.judges(self.rescale_final(cards))
+            vectors = block(vectors)
+        return self.output_layer(self.rescale_final(vectors))
 
 
 def batch_loss(model: TinyGPT, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-    """The loss: −log(chance of the right next token), averaged over every seat."""
+    """The loss: −log(probability of the right next token), averaged over every seat."""
     scores = model(x)
     return F.cross_entropy(scores.view(-1, scores.shape[-1]), y.view(-1))
 
@@ -122,8 +122,9 @@ def load_checkpoint(path: Path) -> tuple[TinyGPT, dict]:
     if not path.exists():
         raise SystemExit(f"{path} not found: train it first (see character/README.md, Run it)")
     saved = torch.load(path)
-    weights = saved["model"]
-    vocab_size, context = weights["judges.weight"].shape[0], weights["position_table.weight"].shape[0]
+    # Checkpoints saved before the rename call the output layer "judges": map the old names.
+    weights = {k.replace("judges.", "output_layer.", 1): v for k, v in saved["model"].items()}
+    vocab_size, context = weights["output_layer.weight"].shape[0], weights["position_table.weight"].shape[0]
     model = TinyGPT(vocab_size, context)
     model.load_state_dict(weights)
     model.eval()

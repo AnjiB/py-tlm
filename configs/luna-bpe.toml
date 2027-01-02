@@ -1,0 +1,10 @@
+# The BPE run (bpe/README.md): the same books and questions as configs/luna.toml,
+# read as BPE pieces instead of single characters.
+
+name = "luna-bpe"                               # tokenizer and models go to checkpoints/luna-bpe/
+context = 64                                    # pieces (not characters) the model can see at once
+books = ["data/alice.txt", "data/luna.txt"]     # pretraining; the last 10% of the FIRST book is held back
+qa_train = "data/luna_qa.txt"                   # fine-tuning: questions + right answers
+qa_test = "data/luna_qa_test.txt"               # held back: only to check new wordings
+rl = "data/luna_qa_rl.txt"                      # RL: new wordings, answers only for scoring
+merges = 500                                    # how many pieces the BPE tokenizer learns

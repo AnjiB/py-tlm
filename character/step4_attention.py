@@ -1,10 +1,10 @@
 """Step 4: a character model with attention, so it can look back at the whole chunk.
 
 The four stages of the model (see character/README.md, step 4):
-  A. embedding      each character → its "ID card" of D numbers
-  B. position stamp + a card for the seat it sits in (1st … 8th)
+  A. embedding      each character → its token embedding: a vector of D numbers
+  B. position stamp + a vector for the seat it sits in (1st … 8th)
   C. attention      look back, pick the helpful characters, borrow what they know
-  D. output layer   75 "judges" score the card → 75 scores → softmax → chances
+  D. output layer   75 output rows score the vector → 75 logits → softmax → probabilities
 
 Everything else is the same as the bigram (step 3): questions and answers from
 get_batch, loss, nudging, the training loop, writing with marbles.
@@ -34,7 +34,7 @@ from step2_dataset import (
     split_data,
 )
 
-D = 32                  # numbers on each ID card (the embedding size)
+D = 32                  # numbers on each token embedding (the embedding size)
 BATCH_SIZE = 32         # chunks per training round: 32 × 8 = 256 questions
 LEARNING_RATE = 0.01    # how big each nudge is
 TRAIN_STEPS = 10_000    # how many training rounds
@@ -55,25 +55,25 @@ class AttentionModel(nn.Module):
 
     def __init__(self, vocab_size: int) -> None:
         super().__init__()
-        self.token_table = nn.Embedding(vocab_size, D)       # A. ID cards: one row per character
-        self.position_table = nn.Embedding(CONTEXT_LENGTH, D)  # B. seat cards: one row per seat
+        self.token_table = nn.Embedding(vocab_size, D)       # A. token embeddings: one row per character
+        self.position_table = nn.Embedding(CONTEXT_LENGTH, D)  # B. position embeddings: one row per seat
         self.question = nn.Linear(D, D, bias=False)          # C. "what am I looking for?"
         self.label = nn.Linear(D, D, bias=False)             #    "what am I?"
         self.message = nn.Linear(D, D, bias=False)           #    "what I share"
-        self.judges = nn.Linear(D, vocab_size)               # D. 75 judges, D weights each
+        self.output_layer = nn.Linear(D, vocab_size)               # D. 75 output rows, D weights each
         self.last_points: torch.Tensor | None = None         # kept for part 3 (where it looked)
 
     def forward(self, ids: torch.Tensor) -> torch.Tensor:
-        """ids: shape (batch, seats) → scores: shape (batch, seats, vocab_size)."""
+        """ids: shape (batch, seats) → logits: shape (batch, seats, vocab_size)."""
         seats = ids.shape[1]
 
-        # A + B: ID card + seat card, added number by number → (batch, seats, D)
-        cards = self.token_table(ids) + self.position_table(torch.arange(seats))
+        # A + B: token embedding + position embedding, added number by number → (batch, seats, D)
+        vectors = self.token_table(ids) + self.position_table(torch.arange(seats))
 
         # C. Attention
-        q = self.question(cards)
-        k = self.label(cards)
-        v = self.message(cards)
+        q = self.question(vectors)
+        k = self.label(vectors)
+        v = self.message(vectors)
         # Match every question against every label: multiply number by number, add up.
         # k.transpose(-2, -1) flips k's last two sizes so @ (matrix multiply) can do
         # all the matches at once: (batch, seats, D) @ (batch, D, seats) → (batch, seats, seats).
@@ -86,14 +86,14 @@ class AttentionModel(nn.Module):
         points = F.softmax(match, dim=-1)                     # each row adds up to 100%
         self.last_points = points.detach()
         borrowed = points @ v                                 # mix the messages by those points
-        cards = cards + borrowed                              # add what was borrowed to my own card
+        vectors = vectors + borrowed                              # add what was borrowed to my own vector
 
-        # D. 75 judges score each card
-        return self.judges(cards)
+        # D. 75 output rows score each vector
+        return self.output_layer(vectors)
 
 
 def batch_loss(model: AttentionModel, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-    """Guess + score for a whole batch: the same as step 3."""
+    """Guess + loss for a whole batch: the same as step 3."""
     scores = model(x)
     vocab_size = scores.shape[-1]
     return F.cross_entropy(scores.view(-1, vocab_size), y.view(-1))
@@ -143,12 +143,12 @@ def main() -> None:
     print("1. The model: its parts")
     print("=" * 70)
     parts = [
-        ("A. ID cards", model.token_table),
-        ("B. seat cards", model.position_table),
+        ("A. token embeddings", model.token_table),
+        ("B. position embeddings", model.position_table),
         ("C. attention: question", model.question),
         ("   attention: label", model.label),
         ("   attention: message", model.message),
-        ("D. judges", model.judges),
+        ("D. output layer", model.output_layer),
     ]
     for name, part in parts:
         size = sum(p.numel() for p in part.parameters())   # numel = how many numbers

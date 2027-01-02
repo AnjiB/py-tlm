@@ -28,7 +28,7 @@ vLLM is built for big Hugging Face models on GPUs. Ours is tiny, home-made, char
 |---|---|---|---|
 | 1 | No macOS or Windows version: PyPI has only Linux files (`manylinux … aarch64 / x86_64`) | yes | the official **`vllm/vllm-openai-cpu:v0.36.0`** Docker image (Linux, CPU only), which runs anywhere Docker does |
 | 2 | vLLM only runs model types it has code for (GPT-2, Llama, …), not our `TinyGPT` | yes | write our numbers in **GPT-2's shape** (8.2). vLLM's GPT-2 allows an untied output layer and `relu`. |
-| 3 | Our 86 judges have a **bias**; vLLM's GPT-2 output layer has none | yes | a constant **1** after the last LayerNorm; the bias becomes its weight (8.2, trick 3) |
+| 3 | Our 86 output rows have a **bias**; vLLM's GPT-2 output layer has none | yes | a constant **1** after the last LayerNorm; the bias becomes its weight (8.2, trick 3) |
 | 4 | Head size 8: vLLM's CPU attention supports only `[32, 64, 80, 96, 112, 128, …]` | yes | pad every head to 32 with zeros (8.2, tricks 1 and 2) |
 | 5 | No "end" token: our answers end with a blank line, `\n\n`, 2 characters | yes | the request sends `"stop": ["\n\n"]` (vLLM has no server-side default stop) |
 | 6 | **64-character memory**: vLLM can't slide the window like our `answer()` does | yes, the big one | train a 128-character version (8.6) |
@@ -37,7 +37,7 @@ vLLM is built for big Hugging Face models on GPUs. Ours is tiny, home-made, char
 
 ## 8.2 The same model, in GPT-2's shape (`export_hf.py`)
 
-GPT-2 and our TinyGPT are the same kind of machine: ID card + seat card → blocks (LayerNorm → attention → add, LayerNorm → thinking → add) → final LayerNorm → judges. Three things don't fit, and each has an **exact** fix: the answers don't change at all.
+GPT-2 and our TinyGPT are the same kind of machine: token embedding + position embedding → blocks (LayerNorm → attention → add, LayerNorm → thinking → add) → final LayerNorm → output layer. Three things don't fit, and each has an **exact** fix: the answers don't change at all.
 
 ### Trick 1: heads of 8 → heads of 32, padded with zeros
 
@@ -57,16 +57,16 @@ But GPT-2 divides the match by √(head size): √32 instead of our √8. So we 
 
 (√32 = √(4 × 8) = 2 × √8.) The message is padded too, so each head brings back its 8 real numbers plus 24 zeros, and the projection reads only the 8 real ones.
 
-### Trick 2: cards of 32 → cards of 128, the extra 96 = the average
+### Trick 2: vectors of 32 → vectors of 128, the extra 96 = the average
 
-GPT-2 needs **card size = heads × head size = 4 × 32 = 128**. But LayerNorm looks at the *whole* card: if the 96 extra numbers held anything, its average and spread would change. So **the 96 extra numbers always hold the average of the real 32**:
+GPT-2 needs **vector size = heads × head size = 4 × 32 = 128**. But LayerNorm looks at the *whole* vector: if the 96 extra numbers held anything, its average and spread would change. So **the 96 extra numbers always hold the average of the real 32**:
 
 - **Average:** unchanged. Adding numbers that equal the average doesn't move the average.
 - **Spread:** the extra 96 sit exactly at the average (distance 0), so the total squared distance is the same but is divided by 128 instead of 32: variance over 128 = variance over 32 × 32 ÷ 128 = **¼**.
 
 A small example, 2 real numbers [1, 3] and 2 extra ones holding their average, 2:
 
-| | Card | Average | Variance | (x − average) ÷ √variance |
+| | Vector | Average | Variance | (x − average) ÷ √variance |
 |---|---|---|---|---|
 | real only | [1, 3] | (1 + 3) ÷ 2 = 2 | ((1−2)² + (3−2)²) ÷ 2 = 2 ÷ 2 = 1 | [−1 ÷ 1, 1 ÷ 1] = [−1, 1] |
 | with 2 extra | [1, 3, 2, 2] | (1 + 3 + 2 + 2) ÷ 4 = 2 | (1 + 1 + 0 + 0) ÷ 4 = 0.5 | [−1 ÷ 0.707, 1 ÷ 0.707, 0, 0] = [−1.414, 1.414, 0, 0] |
@@ -80,15 +80,15 @@ Every real number came out √(4 ÷ 2) = 1.414× bigger. In ours, 32 real of 128
 | shift (bias), real numbers | β | β | unchanged |
 | the 96 extra outputs | | (average − average) × scale + shift = 0 | they carry nothing |
 
-To keep "extra = average" true all the way through, everything that **adds** to the card also adds its own average to the 96 extra numbers: the ID card, the seat card, the attention projection and the thinking layer's output. The average of a sum is the sum of the averages, so it stays exact.
+To keep "extra = average" true all the way through, everything that **adds** to the vector also adds its own average to the 96 extra numbers: the token embedding, the position embedding, the attention projection and the thinking layer's output. The average of a sum is the sum of the averages, so it stays exact.
 
-### Trick 3: the judges' bias becomes a weight
+### Trick 3: the output layer's bias becomes a weight
 
-Each judge's score is `card · judge weights + bias`. GPT-2's output layer has no bias. After the **final** LayerNorm, extra number #33 gets shift = 1, so it is always **1**, and the judge's bias goes in as its weight:
+Each output row's logit (score) is `vector · row weights + bias`. GPT-2's output layer has no bias. After the **final** LayerNorm, extra number #33 gets shift = 1, so it is always **1**, and the row's bias goes in as its weight:
 
 | | Ours | GPT-2 version |
 |---|---|---|
-| judge j's score | w_j · card + b_j | [w_j, b_j, 0, …] · [card, 1, 0, …] = w_j · card + b_j × 1 = **w_j · card + b_j** |
+| output row j's logit | w_j · vector + b_j | [w_j, b_j, 0, …] · [vector, 1, 0, …] = w_j · vector + b_j × 1 = **w_j · vector + b_j** |
 
 ### The numbers
 
@@ -104,7 +104,7 @@ The export is 7× bigger only because of padding: 294,057 zeros and many copies 
 
 Inside the vLLM image, the export was loaded with Hugging Face `transformers` (`GPT2LMHeadModel`) and both models scored the same text:
 
-| Model | Positions × scores compared | Biggest difference | Same best guess everywhere |
+| Model | Positions × logits compared | Biggest difference | Same best guess everywhere |
 |---|---|---|---|
 | luna/rl (64) | 64 × 86 = 5,504 | 0.0000291 | yes |
 | luna/finetuned (64) | 64 × 86 = 5,504 | 0.0000286 | yes |
@@ -265,7 +265,7 @@ The first try served the 64-character model, and most answers were **cut off**:
 | RL practice, 98 | 72 | 21 | 73 | 0 |
 | held-back, 49 | 23 | 3 | 39 | 1 |
 
-**Why:** `Question: How many squirrels were there?\nAnswer: ` is already 50 characters, which leaves 64 − 50 = 14 for the answer: `Their favorite ` stopped there. Our own `answer()` hides this: past 64 it forgets the oldest characters and keeps writing (a **sliding window**, with seats renumbered 0–63 each time). vLLM numbers every character from the start, and there is no seat card #64. **Real LLMs have the same rule**, only with 128,000+ seats instead of 64.
+**Why:** `Question: How many squirrels were there?\nAnswer: ` is already 50 characters, which leaves 64 − 50 = 14 for the answer: `Their favorite ` stopped there. Our own `answer()` hides this: past 64 it forgets the oldest characters and keeps writing (a **sliding window**, with seats renumbered 0–63 each time). vLLM numbers every character from the start, and there is no position embedding #64. **Real LLMs have the same rule**, only with 128,000+ seats instead of 64.
 
 **Fix:** train the same steps again with a 128-character context. It is one line (`context = 128`) in its own run file, [`configs/luna-ctx128.toml`](../configs/luna-ctx128.toml), so the models get their own folder and the 64-character models (and every number in the character guide) stay as they are:
 
@@ -281,7 +281,7 @@ uv run character/step6_chat.py --config $C --rl     # chat with it (no vLLM)
 
 | | 64 characters | 128 characters |
 |---|---|---|
-| Numbers (the seat-card table grows 64 × 32 = 2,048) | 58,134 | 58,134 + 2,048 = 60,182 |
+| Numbers (the seat-vector table grows 64 × 32 = 2,048) | 58,134 | 58,134 + 2,048 = 60,182 |
 | Pretraining, book loss (Alice, held back) | 1.579 | 1.591 |
 | Fine-tuned: trained / held-back | 175/196, 24/49 | 182/196, 15/49 |
 | RL questions: before → after RL | 52 → 72 of 98 | 49 → 69 of 98 (+20 both times) |
@@ -313,34 +313,34 @@ Every question, sent to vLLM through the OpenAI client, compared with our own `a
 
 ## 8.8 Temperature: what it does, and where it goes
 
-**Temperature is not sent to the model.** The model always gives the same 86 scores for the same text. Temperature is used *after* the model, by the part of vLLM that picks the next character (the **sampler**):
+**Temperature is not sent to the model.** The model always gives the same 86 logits for the same text. Temperature is used *after* the model, by the part of vLLM that picks the next character (the **sampler**):
 
-1. the model gives 86 scores (logits)
-2. **every score ÷ temperature**
-3. softmax: e^(score ÷ T), ÷ the row total → 86 chances
-4. pull one marble by those chances → the next character, then repeat for the next one
+1. the model gives 86 logits
+2. **every logit ÷ temperature**
+3. softmax: e^(logit ÷ T), ÷ the row total → 86 probabilities (chances)
+4. pull one marble by those probabilities → the next character, then repeat for the next one
 
 | Temperature | What happens | Where we used it |
 |---|---|---|
-| `0` | no marbles: always the top score (dividing by 0 is impossible, so 0 means "take the best") | our `answer()`, `chat()`, every "right answers" count |
-| `1` (the default, if the request leaves it out) | the model's own chances | Step 7: the 8 RL tries |
-| below 1, e.g. `0.5` | gaps between scores grow, the favourite gets even more likely | |
-| above 1, e.g. `1.5`, `2` | gaps shrink, unlikely characters get real chances | Step 7.1: the probe at 1.5 (11/49) |
+| `0` | no marbles: always the top logit (dividing by 0 is impossible, so 0 means "take the best") | our `answer()`, `chat()`, every "right answers" count |
+| `1` (the default, if the request leaves it out) | the model's own probabilities | Step 7: the 8 RL tries |
+| below 1, e.g. `0.5` | gaps between logits grow, the favourite gets even more likely | |
+| above 1, e.g. `1.5`, `2` | gaps shrink, unlikely characters get real probabilities | Step 7.1: the probe at 1.5 (11/49) |
 
 ### Real numbers: the first character of "What opens the secret gate?"
 
-The 128-character RL model's scores for the first character after `Answer: ` (top 4 of 86; the lowest is −13.789):
+The 128-character RL model's logits for the first character after `Answer: ` (top 4 of 86; the lowest is −13.789):
 
-| Char | Score |
+| Char | Logit |
 |---|---|
 | `S` (Stars and moons.) | 13.710 |
 | `B` (Behind a curtain…) | 12.262 |
 | `D` | 9.967 |
 | `I` | 9.586 |
 
-**Temperature 1** (scores unchanged), total of all 86 e^score = 1,163,469.00:
+**Temperature 1** (logits unchanged), total of all 86 e^logit = 1,163,469.00:
 
-| Char | Score ÷ 1 | e^ | ÷ 1,163,469.00 = chance |
+| Char | Logit ÷ 1 | e^ | ÷ 1,163,469.00 = probability |
 |---|---|---|---|
 | `S` | 13.710 | e^13.710 = 899,493.49 | 0.773 |
 | `B` | 12.262 | e^12.262 = 211,458.21 | 0.182 |
@@ -348,9 +348,9 @@ The 128-character RL model's scores for the first character after `Answer: ` (to
 | `I` | 9.586 | e^9.586 = 14,558.26 | 0.013 |
 | other 82 | | 16,656.67 together | 0.014 |
 
-**Temperature 0.5** (scores doubled), total = 854,568,984,750.92:
+**Temperature 0.5** (logits doubled), total = 854,568,984,750.92:
 
-| Char | Score ÷ 0.5 | e^ | ÷ total = chance |
+| Char | Logit ÷ 0.5 | e^ | ÷ total = probability |
 |---|---|---|---|
 | `S` | 13.710 ÷ 0.5 = 27.419 | 809,088,542,072.76 | **0.947** |
 | `B` | 12.262 ÷ 0.5 = 24.524 | 44,714,572,509.38 | 0.052 |
@@ -358,9 +358,9 @@ The 128-character RL model's scores for the first character after `Answer: ` (to
 | `I` | 9.586 ÷ 0.5 = 19.172 | 211,942,870.23 | 0.000 |
 | other 82 | | 100,136,238.28 together | 0.000 |
 
-**Temperature 2** (scores halved), total = 2,043.40:
+**Temperature 2** (logits halved), total = 2,043.40:
 
-| Char | Score ÷ 2 | e^ | ÷ 2,043.40 = chance |
+| Char | Logit ÷ 2 | e^ | ÷ 2,043.40 = probability |
 |---|---|---|---|
 | `S` | 13.710 ÷ 2 = 6.855 | e^6.855 = 948.42 | **0.464** |
 | `B` | 12.262 ÷ 2 = 6.131 | e^6.131 = 459.85 | 0.225 |
@@ -368,15 +368,15 @@ The 128-character RL model's scores for the first character after `Answer: ` (to
 | `I` | 9.586 ÷ 2 = 4.793 | e^4.793 = 120.66 | 0.059 |
 | other 82 | | 368.53 together | **0.180** |
 
-**Why it works: only the gap between two scores matters** (from "A reminder: softmax and log", Step 7). `S` vs `B`:
+**Why it works: only the gap between two logits matters** (from "A reminder: softmax and log", Step 7). `S` vs `B`:
 
-| Temperature | Gap = (13.710 − 12.262) ÷ T | `S` is e^gap times as likely as `B` | Check: chance of S ÷ chance of B |
+| Temperature | Gap = (13.710 − 12.262) ÷ T | `S` is e^gap times as likely as `B` | Check: probability of S ÷ probability of B |
 |---|---|---|---|
 | 0.5 | 1.448 ÷ 0.5 = 2.896 | e^2.896 = 18.1 | 0.947 ÷ 0.052 = 18.2 |
 | 1 | 1.448 ÷ 1 = 1.448 | e^1.448 = 4.25 | 0.773 ÷ 0.182 = 4.25 |
 | 2 | 1.448 ÷ 2 = 0.724 | e^0.724 = 2.06 | 0.464 ÷ 0.225 = 2.06 |
 
-(0.947 ÷ 0.052 gives 18.2 instead of 18.1 only because the chances are rounded to 3 decimals.)
+(0.947 ÷ 0.052 gives 18.2 instead of 18.1 only because the probabilities are rounded to 3 decimals.)
 
 ### Real tries through vLLM: 20 answers at each temperature
 
@@ -389,7 +389,7 @@ The 128-character RL model's scores for the first character after `Answer: ` (to
 | 1 | 17× `Stars and moons.`, 1× `Behind a curtain of climbing roses.`, 1× `Behind a curtain of climbling roses.`, 1× `Behinver of\n    Be out here Cana, in why cat a does—“I shall tell thing think the ` |
 | 2 | 20 different answers, nearly all nonsense: `Stars and midle.`, `X. Pzron teme toof!’…`, `SKindness.`, `Behind a\ncorarthbliy famres…` |
 
-At temperature 2, even one bad pull per answer adds up: an answer can run to 128 − 46 = 82 characters (the prompt `Question: What opens the secret gate?\nAnswer: ` is 46), and **every** character is a fresh marble with flattened chances. One wrong character (`Behinver`) takes the model somewhere it never trained, and then it writes book-like text (*Alice*: `the Mouse`, `Cat`) until it reaches the limit.
+At temperature 2, even one bad pull per answer adds up: an answer can run to 128 − 46 = 82 characters (the prompt `Question: What opens the secret gate?\nAnswer: ` is 46), and **every** character is a fresh marble with flattened probabilities. One wrong character (`Behinver`) takes the model somewhere it never trained, and then it writes book-like text (*Alice*: `the Mouse`, `Cat`) until it reaches the limit.
 
 (Neither `Stars and moons.` nor `Behind a curtain…` is right: the right answer, `A golden key.`, starts with `A`, which isn't in the top 4 at all. Temperature only reshuffles what the model already believes; it can't add knowledge.)
 
@@ -408,7 +408,7 @@ curl -s localhost:8010/v1/chat/completions -H 'Content-Type: application/json' -
 |---|---|
 | checking answers, a quiz, anything with one right answer | `0` |
 | a little variety, still sensible | `0.3`–`0.7` |
-| the model's own chances (RL tries) | `1` |
+| the model's own probabilities (RL tries) | `1` |
 | above 1 | for a model this small: nonsense |
 
 ---

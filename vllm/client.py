@@ -37,12 +37,18 @@ def main() -> None:
         print("Model: ", end="", flush=True)
         reply = client.chat.completions.create(model=args.model, messages=messages, stop=STOP,
                                                temperature=args.temperature, stream=args.stream)
+        # A BPE model's answer starts with the space of its first piece (" A little…"): drop it.
         if args.stream:
+            started = False
             for chunk in reply:
-                print((chunk.choices[0].delta.content or "") if chunk.choices else "", end="", flush=True)
+                text = (chunk.choices[0].delta.content or "") if chunk.choices else ""
+                if not started:
+                    text = text.lstrip()
+                    started = bool(text)
+                print(text, end="", flush=True)
             print()
         else:
-            print(reply.choices[0].message.content)
+            print(reply.choices[0].message.content.strip())
 
 
 if __name__ == "__main__":

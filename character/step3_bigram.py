@@ -1,7 +1,7 @@
 """Step 3: the bigram model, a 75 × 75 table that learns "which character follows which".
 
 1. Create the table: one row per current character, one column per next character,
-   filled with random scores.
+   filled with random logits (scores).
 2. One training round, shown slowly: guess → loss → nudge, for one question.
 3. Training: repeat the round thousands of times on random batches.
 4. Look inside: the trained table compared with plain counting.
@@ -42,10 +42,10 @@ def show(ch: str) -> str:
 
 
 def chances(table: nn.Embedding, row: int) -> torch.Tensor:
-    """One row of scores → 75 chances that add up to 1 (softmax).
+    """One row of logits → 75 probabilities that add up to 1 (softmax).
 
-    softmax = make every score positive (e^score), then divide by the total.
-    The table keeps the scores; the chances are worked out fresh each time.
+    softmax = make every logit positive (e^logit), then divide by the total.
+    The table keeps the logits; the probabilities are worked out fresh each time.
     """
     return F.softmax(table.weight[row].detach(), dim=-1)
 
@@ -66,11 +66,11 @@ def estimate_loss(table: nn.Embedding, data: torch.Tensor) -> float:
 
 
 def batch_loss(table: nn.Embedding, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-    """Guess + score for a whole batch.
+    """Guess + loss for a whole batch.
 
-    table(x) looks up one row of 75 scores for every question: shape (32, 8, 75).
-    cross_entropy does softmax, takes the chance of each right answer (y),
-    and averages −log(chance) over all 256 questions.
+    table(x) looks up one row of 75 logits for every question: shape (32, 8, 75).
+    cross_entropy does softmax, takes the probability of each right answer (y),
+    and averages −log(probability) over all 256 questions.
     .view(-1, V) flattens (32, 8, 75) into (256, 75): one row per question.
     """
     vocab_size = table.num_embeddings
@@ -82,8 +82,8 @@ def batch_loss(table: nn.Embedding, x: torch.Tensor, y: torch.Tensor) -> torch.T
 def write(table: nn.Embedding, start: int, length: int, gen: torch.Generator) -> list[int]:
     """Write `length` characters, one at a time, starting after `start`.
 
-    Each step: look up the current character's row → chances → pull one
-    "marble" (torch.multinomial picks one item, each with its own chance)
+    Each step: look up the current character's row → probabilities → pull one
+    "marble" (torch.multinomial picks one item, each with its own probability)
     → that character becomes the current one. The table is only read.
     """
     current = start
@@ -110,15 +110,15 @@ def main() -> None:
 
     # ---------- 1. Create the table ----------
     torch.manual_seed(SEED)
-    table = nn.Embedding(vocab_size, vocab_size)  # vocab_size rows × vocab_size columns, random scores
+    table = nn.Embedding(vocab_size, vocab_size)  # vocab_size rows × vocab_size columns, random logits
     print("=" * 70)
-    print(f"1. The table: {vocab_size} × {vocab_size} = {vocab_size * vocab_size:,} random scores")
+    print(f"1. The table: {vocab_size} × {vocab_size} = {vocab_size * vocab_size:,} random logits")
     print("=" * 70)
     if t is not None:
         p = chances(table, t)
         print("Row 't' before training (4 of its columns):")
         for col in example_cols:
-            print(f"  next {show(id_to_char[col])!s:6} score {table.weight[t, col].item():6.3f}   chance {p[col].item():6.2%}")
+            print(f"  next {show(id_to_char[col])!s:6} logit {table.weight[t, col].item():6.3f}   probability {p[col].item():6.2%}")
         top = int(torch.argmax(p))
         print(f"  The random favourite after 't' is {show(id_to_char[top])!r} ({p[top].item():.1%}).")
     print(f"Fair guessing would give every character 1/{vocab_size} = {1 / vocab_size:.2%}.")
@@ -131,26 +131,26 @@ def main() -> None:
     # We work on a copy, so this demonstration doesn't change the real table.
     if t is not None and h is not None:
         demo = nn.Embedding(vocab_size, vocab_size)
-        demo.load_state_dict(table.state_dict())  # copy every score from the real table
+        demo.load_state_dict(table.state_dict())  # copy every logit from the real table
         print("=" * 70)
         print("2. One training round, for one question: after 't' comes 'h'")
         print("=" * 70)
         p_old = chances(demo, t)
         loss = F.cross_entropy(demo(torch.tensor([t])), torch.tensor([h]))
-        print(f"Guess : the chance it gives 'h' is {p_old[h].item():.2%}")
+        print(f"Guess : the probability it gives 'h' is {p_old[h].item():.2%}")
         print(f"Loss  : −log({p_old[h].item():.4f}) = {loss.item():.2f}")
-        loss.backward()  # works out the nudge for every score in row 't'
+        loss.backward()  # works out the nudge for every logit in row 't'
         with torch.no_grad():
             demo.weight -= 1.0 * demo.weight.grad  # nudge with step size 1, so it's easy to see
         p_new = chances(demo, t)
-        print("Nudge : right answer up by (1 − its chance), every other one down by its chance")
+        print("Nudge : right answer up by (1 − its probability), every other one down by its probability")
         for col in example_cols:
             old_score = table.weight[t, col].item()
             new_score = demo.weight[t, col].item()
             mark = " ✓" if col == h else ""
             print(
-                f"  {show(id_to_char[col])!s:6} score {old_score:6.3f} → {new_score:6.3f}"
-                f"   chance {p_old[col].item():6.2%} → {p_new[col].item():6.2%}{mark}"
+                f"  {show(id_to_char[col])!s:6} logit {old_score:6.3f} → {new_score:6.3f}"
+                f"   probability {p_old[col].item():6.2%} → {p_new[col].item():6.2%}{mark}"
             )
         new_loss = F.cross_entropy(demo(torch.tensor([t])), torch.tensor([h]))
         print(f"Loss after one round: {loss.item():.2f} → {new_loss.item():.2f}")
@@ -182,7 +182,7 @@ def main() -> None:
     for a, b in itertools.pairwise(ids):  # every neighbouring pair: (ids[0], ids[1]), (ids[1], ids[2]), ...
         counts[a, b] += 1
     print("=" * 70)
-    print("4. Look inside: trained chances vs. plain counting")
+    print("4. Look inside: trained probabilities vs. plain counting")
     print("=" * 70)
     for ch in ["t", "h", "q", "."]:
         if ch not in char_to_id or counts[char_to_id[ch]].sum() == 0:

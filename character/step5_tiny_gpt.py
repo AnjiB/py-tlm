@@ -1,10 +1,10 @@
 """Step 5: the tiny GPT, with every upgrade from step 4.7 in one model.
 
-  A. ID card + seat card       (step 4.2, 4.3), now 64 seats   (4.7d longer context)
+  A. token embedding + position embedding       (step 4.2, 4.3), now 64 seats   (4.7d longer context)
   B. 4 blocks, each one:                                       (4.7c stacking)
-       rescale → 4 heads look back and borrow → add to card     (4.7a heads, 4.7e layer norm)
-       rescale → thinking layer                → add to card     (4.7b, 4.7e)
-  C. rescale → 75 judges → softmax → chances                   (4.5)
+       rescale → 4 heads look back and borrow → add to vector     (4.7a heads, 4.7e layer norm)
+       rescale → thinking layer                → add to vector     (4.7b, 4.7e)
+  C. rescale → output layer (75 rows) → softmax → probabilities  (4.5)
   Dropout switches off 10% of the numbers in training rounds    (4.7f)
 
 It reads the books of the run (configs/luna.toml: Alice + Luna). The last 10% of the
@@ -14,7 +14,7 @@ step 6 we ask questions about all of it.
     uv run character/step5_tiny_gpt.py                                   # configs/luna.toml
     uv run character/step5_tiny_gpt.py --config configs/luna-ctx128.toml # 128 characters, for vLLM
 
-The model itself (heads, blocks, judges) is in common/model.py, shared with the BPE model.
+The model itself (heads, blocks, output layer) is in common/model.py, shared with the BPE model.
 See character/README.md, step 5.
 
 0. The text: the books, the vocabulary, training and validation.
@@ -114,14 +114,14 @@ def main() -> None:
     print("1. The model: its parts")
     print("=" * 70)
     parts = [
-        ("ID cards", model.token_table, 1),
-        ("seat cards", model.position_table, 1),
+        ("token embeddings", model.token_table, 1),
+        ("position embeddings", model.position_table, 1),
         ("per block: heads (q, k, v)", block.heads, BLOCKS),
         ("per block: projection", block.projection, BLOCKS),
         ("per block: thinking layer", block.thinking, BLOCKS),
         ("per block: 2 rescales", nn.ModuleList([block.rescale1, block.rescale2]), BLOCKS),
         ("final rescale", model.rescale_final, 1),
-        ("judges", model.judges, 1),
+        ("output layer", model.output_layer, 1),
     ]
     for name, part, times in parts:
         each = count(part)

@@ -13,7 +13,7 @@ Every round:
   1. pick 8 RL questions; the model writes 8 tries for each, pulling marbles
   2. score every try: 1 if it is exactly the right answer, 0 if not
   3. advantage = score − the average score of that question's 8 tries
-  4. loss = −average(advantage × average log(chance) of the try's characters)
+  4. loss = −average(advantage × average log(probability) of the try's characters)
      (+ the usual loss on 8 book chunks, so it doesn't forget the book)
   5. backward + optimizer step, with a small nudge size
 
@@ -70,7 +70,7 @@ def score(text: str, right: str) -> float:
 
 
 def average_log_chances(model, tries, char_to_id):
-    """For each (prompt, text) try: the average log(chance) of its characters, WITH gradients.
+    """For each (prompt, text) try: the average log(probability) of its characters, WITH gradients.
 
     Each character is predicted from (at most) the 64 characters before it, exactly as
     when it was written. All windows of the same length, from all tries, run as one batch.
